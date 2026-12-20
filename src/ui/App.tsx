@@ -5,6 +5,7 @@ import { YearSetup } from './YearSetup';
 import { Settings } from './Settings';
 import { Upload } from './Upload';
 import { CertList } from './CertList';
+import { Review } from './Review';
 import './styles.css';
 
 type Tab = 'students' | 'certs' | 'upload' | 'settings';
@@ -43,7 +44,7 @@ export function App() {
   }
 
   const selectYear = (y: number) => { localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); };
-  const go = (t: Tab) => { setReviewId(null); setTab(t); };
+  const go = (t: Tab) => { setReviewId(null); setTab(t); refresh(); };
 
   return (
     <div class="app">
@@ -63,7 +64,7 @@ export function App() {
       </header>
       <main>
         {reviewId ? (
-          <section class="panel"><p>검토 화면 준비 중</p><button onClick={() => setReviewId(null)}>돌아가기</button></section>
+          <Review certId={reviewId} year={year} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
         ) : tab === 'students' ? (
           <section class="panel"><h2>학생별 보기</h2></section>
         ) : tab === 'certs' ? (

@@ -35,6 +35,8 @@ export interface Certificate {
   participants: Participant[];
   status: 'review' | 'done';
   manual: boolean;
+  /** OCR이 확신하지 못한 윗부분 항목(검토 화면에서 노랗게 표시). 고치면 빠진다. */
+  uncertain?: (keyof CertHeader)[];
   createdAt: string;
   updatedAt: string;
 }

@@ -27,7 +27,7 @@ export function Upload({ year, onSaved, onReview }: { year: SchoolYear; onSaved:
         for (const img of r.pageImages) pageIds.push(await db.savePage(img.blob, img.width, img.height));
         const now = new Date().toISOString();
         const id = db.newId();
-        await db.saveCert({ ...r.draft, id, pageIds, createdAt: now, updatedAt: now });
+        await db.saveCert({ ...r.draft, id, pageIds, uncertain: r.uncertain, createdAt: now, updatedAt: now });
         const check = r.draft.participants.filter((p) => p.flag !== 'ok').length + r.uncertain.length;
         update(i, { state: 'done', certId: id, detail: `완료 (학생 ${r.draft.participants.length}명, 확인 필요 ${check}칸)` });
       } catch (e) {

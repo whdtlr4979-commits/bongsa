@@ -129,7 +129,7 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
       <section class="panel review-form">
         <div class="panel-head">
           <h2>확인서 검토</h2>
-          <span class="muted">{cert.fileName}</span>
+          <span class="muted" data-testid="review-file">{cert.fileName}</span>
         </div>
 
         <div class="fields">

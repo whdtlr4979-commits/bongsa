@@ -62,6 +62,24 @@ describe('모양 1 (학년·반·번호·성명·시간 2단)', () => {
     expect(r[1]).toMatchObject({ studentId: '', hours: 8, flag: 'unknown-id', suggestions: ['10811', '20811'] });
     expect(r[2]).toMatchObject({ studentId: '10811', flag: 'ok' });
   });
+  it('숫자 칸에서 숫자처럼 생긴 글자(a→4, O→0, l→1)는 그 열의 숫자로 읽는다', () => {
+    const known = new Set(['20401', '20402', '20403', '20404', '20410', '20411']);
+    const words = [
+      ...row(-120, ['2', '4', '1', '학생001', '4']),
+      ...row(-80, ['2', '4', '2', '학생002', '4']),
+      ...row(-40, ['2', '4', '12', '학생012', '4']),
+      ...row(0, ['2', '4', '3', '학생003', '4']),
+      ...row(40, ['2', '4', 'a', '학생004', '4']), // 번호 "4"가 "a"로
+      ...row(80, ['2', '4', '1O', '학생010', '4']), // "10"이 "1O"로
+      ...row(120, ['2', '4', 'l1', '학생011', '4']), // "11"이 "l1"로
+    ];
+    const r = extractParticipants(page(words), known);
+    expect(r.slice(3).map((p) => [p.studentId, p.hours, p.flag])).toEqual([['20403', 4, 'ok'], ['20404', 4, 'ok'], ['20410', 4, 'ok'], ['20411', 4, 'ok']]);
+  });
+  it('이름 열의 글자는 숫자로 바꾸지 않는다', () => {
+    const r = extractParticipants(page([...row(0, ['2', '4', '3', 'a', '4']), ...row(40, ['2', '4', '5', 'O', '4'])]), new Set(['20403', '20405']));
+    expect(r.map((p) => [p.studentId, p.hours])).toEqual([['20403', 4], ['20405', 4]]);
+  });
   it('여러 쪽은 쪽 순서대로', () => {
     const known = new Set(['10805', '10806']);
     const r = extractParticipants([

@@ -58,6 +58,13 @@ function readIdRows(page: number, rows: Tok[][]): Participant[] {
   return out;
 }
 
+/** OCR이 숫자를 글자로 잘못 읽는 흔한 경우. 숫자 열 안에서만 쓴다. */
+const LOOKALIKE: Record<string, string> = { a: '4', A: '4', O: '0', o: '0', D: '0', Q: '0', l: '1', I: '1', i: '1', L: '1', '!': '1', S: '5', s: '5', B: '8', Z: '2', z: '2', g: '9', q: '9', b: '6', G: '6', T: '7' };
+function asDigits(t: Tok): Tok | null {
+  const d = [...t.text.replace(/[\s|\[\]{}()'"`,:;ㅣ]/g, '')].map((ch) => (/\d/.test(ch) ? ch : LOOKALIKE[ch] ?? 'x')).join('');
+  return /^\d{1,2}$/.test(d) ? { ...t, clean: d } : null;
+}
+
 /** x 중심을 간격으로 묶는다. */
 function clusterX(ts: Tok[], gap: number): Tok[][] {
   const sorted = [...ts].sort((a, b) => a.xc - b.xc);
@@ -98,9 +105,17 @@ function readGridRows(page: number, rows: Tok[][], known: Set<StudentId>): Parti
   if (columns.length > 0 && columns.length % 4 === 0) {
     const roleOf = new Map<Tok, { half: number; role: number }>();
     columns.forEach((col, i) => col.forEach((t) => roleOf.set(t, { half: Math.floor(i / 4), role: i % 4 })));
+    const range = columns.map((col) => [Math.min(...col.map((t) => t.xc)) - h, Math.max(...col.map((t) => t.xc)) + h]);
     for (const row of dataRows) {
       for (let half = 0; half < columns.length / 4; half++) {
-        const cell = (role: number) => row.find((t) => { const r = roleOf.get(t); return r && r.half === half && r.role === role; });
+        const cell = (role: number) => {
+          const hit = row.find((t) => { const r = roleOf.get(t); return r && r.half === half && r.role === role; });
+          if (hit) return hit;
+          // 그 열 자리에 숫자처럼 생긴 글자가 있으면 숫자로 읽는다(틀리면 명렬표 대조에서 빨간색이 된다).
+          const [lo, hi] = range[half * 4 + role];
+          for (const t of row) if (!roleOf.has(t) && t.xc >= lo && t.xc <= hi) { const d = asDigits(t); if (d) return d; }
+          return undefined;
+        };
         const p = gridRow(page, cell(0), cell(1), cell(2), cell(3), known);
         if (p) out.push(p);
       }

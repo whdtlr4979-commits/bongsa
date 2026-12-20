@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
 import * as db from '../store/db';
 import { YearSetup } from './YearSetup';
@@ -23,6 +23,20 @@ export function App() {
   const [tab, setTab] = useState<Tab>('students');
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [addingYear, setAddingYear] = useState(false);
+  // 검토 화면에 저장하지 않은 고친 내용이 있는지
+  const dirty = useRef(false);
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, []);
+  /** 검토 화면을 떠나도 되는지. 저장 안 한 내용이 있으면 묻는다. */
+  const mayLeave = () => {
+    if (!reviewId || !dirty.current) return true;
+    if (!confirm('저장하지 않은 고친 내용이 있습니다. 버리고 나갈까요?')) return false;
+    dirty.current = false;
+    return true;
+  };
 
   async function refresh() {
     const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
@@ -55,18 +69,18 @@ export function App() {
     return <YearSetup existing={years.map((y) => y.year)} onCreate={createYear} onImported={imported} onCancel={year ? () => setAddingYear(false) : undefined} />;
   }
 
-  const selectYear = (y: number) => { localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); };
-  const go = (t: Tab) => { setReviewId(null); setTab(t); refresh(); };
+  const selectYear = (y: number) => { if (!mayLeave()) return false; localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); return true; };
+  const go = (t: Tab) => { if (!mayLeave()) return; setReviewId(null); setTab(t); refresh(); };
 
   return (
     <div class="app">
       <header class="top">
         <div class="brand">
           <span class="title">봉사활동 모아보기</span>
-          <select aria-label="학년도 선택" value={year.year} onChange={(e) => selectYear(Number((e.target as HTMLSelectElement).value))}>
+          <select aria-label="학년도 선택" value={year.year} onChange={(e) => { const el = e.target as HTMLSelectElement; if (!selectYear(Number(el.value))) el.value = String(year.year); }}>
             {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
           </select>
-          <button class="quiet" onClick={() => setAddingYear(true)}>새 학년도</button>
+          <button class="quiet" onClick={() => { if (mayLeave()) setAddingYear(true); }}>새 학년도</button>
           {needsBackup(year) && <button class="backup-due" onClick={() => go('settings')} title="마지막 백업 뒤에 바뀐 기록이 있습니다">백업 필요</button>}
         </div>
         <nav role="tablist" aria-label="화면">
@@ -77,17 +91,19 @@ export function App() {
       </header>
       <main>
         {reviewId ? (
-          <Review certId={reviewId} year={year} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
+          <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
         ) : tab === 'students' ? (
           <Students year={year} certs={certs} onOpenCert={setReviewId} onPending={() => go('certs')}
             onExport={(rows) => download(buildWorkbook(rows, certs, year.roster), exportFileName(year.year), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')} />
         ) : tab === 'certs' ? (
           <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => setReviewId(NEW_MANUAL)} />
-        ) : tab === 'upload' ? (
-          <Upload year={year} onSaved={refresh} onReview={setReviewId} />
-        ) : (
+        ) : tab === 'upload' ? null : (
           <Settings year={year} onChange={refresh} extra={<BackupPanel year={year} onChange={refresh} onImported={imported} />} />
         )}
+        {/* 올리기 화면은 다른 탭에 가도 계속 살아 있어 진행 상황이 남는다 */}
+        <div hidden={!!reviewId || tab !== 'upload'}>
+          <Upload year={year} onSaved={refresh} onReview={setReviewId} />
+        </div>
       </main>
     </div>
   );

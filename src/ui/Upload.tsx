@@ -3,6 +3,7 @@ import type { SchoolYear } from '../model/types';
 import { getOcr } from '../ocr/shared';
 import { processPdf } from '../extract/pipeline';
 import * as db from '../store/db';
+import { pdfErrorMessage } from '../pdf/errors';
 
 type Item = { name: string; state: 'wait' | 'busy' | 'done' | 'fail'; detail: string; certId?: string };
 
@@ -31,7 +32,7 @@ export function Upload({ year, onSaved, onReview }: { year: SchoolYear; onSaved:
         const check = r.draft.participants.filter((p) => p.flag !== 'ok').length + r.uncertain.length;
         update(i, { state: 'done', certId: id, detail: `완료 (학생 ${r.draft.participants.length}명, 확인 필요 ${check}칸)` });
       } catch (e) {
-        update(i, { state: 'fail', detail: `읽기 실패: ${e instanceof Error ? e.message : '알 수 없는 오류'}` });
+        update(i, { state: 'fail', detail: `읽기 실패: ${pdfErrorMessage(e)}` });
       }
       onSaved();
     }

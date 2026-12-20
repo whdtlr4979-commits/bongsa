@@ -18,7 +18,7 @@ function commonHours(rows: Participant[]): number | null {
   return best;
 }
 
-export function Review({ certId, year, onDone }: { certId: string; year: SchoolYear; onDone: (nextId: string | null) => void }) {
+export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: string; year: SchoolYear; onDone: (nextId: string | null) => void; onDirty?: (dirty: boolean) => void }) {
   const [cert, setCert] = useState<Certificate | null>(null);
   const [missing, setMissing] = useState(false);
   const [page, setPage] = useState(0);
@@ -33,7 +33,7 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
   const known = useMemo(() => new Set(roster.map((s) => s.id)), [year.roster]);
 
   useEffect(() => {
-    setCert(null); setPage(0); setSelected(null); setChecked(new Set());
+    setCert(null); setPage(0); setSelected(null); setChecked(new Set()); onDirty(false);
     if (certId === 'new-manual') {
       const now = new Date().toISOString();
       setCert({ id: db.newId(), year: year.year, fileName: '직접 입력', pageIds: [], header: emptyHeader(), participants: [], status: 'review', manual: true, uncertain: [], createdAt: now, updatedAt: now });
@@ -51,11 +51,13 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
   const setRows = (next: Participant[], keepDrafts = false) => {
     if (!keepDrafts) setHourDrafts({});
     setCert({ ...cert, participants: flagRows(next, known) });
+    onDirty(true);
   };
   const setHeader = <K extends keyof CertHeader>(key: K, value: CertHeader[K]) => {
     const u = new Set(uncertain); u.delete(key);
     if (key === 'endDate' || key === 'startDate') { u.delete('startDate'); }
     setCert({ ...cert, header: { ...h, [key]: value }, uncertain: [...u] });
+    onDirty(true);
   };
 
   const red = rows.filter((r) => r.flag === 'unknown-id').length;
@@ -79,6 +81,7 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
     if (status === 'done' && issues > 0 && !confirm(`확인이 필요한 칸이 ${issues}개 있습니다. 그래도 완료할까요?`)) return;
     setSaving(true);
     await db.saveCert({ ...cert!, status, updatedAt: new Date().toISOString() });
+    onDirty(false);
     // 직접 입력한 확인서는 저장 뒤 목록으로 돌아간다. 다음 검토로 넘어가는 것은 스캔본 검토 흐름에서만.
     const next = cert!.manual ? undefined : (await db.listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
@@ -99,7 +102,7 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
     const updated = { ...cert!, pageIds: cert!.pageIds.slice(0, page), participants: flagRows(kept, known), updatedAt: now };
     await db.saveCert(fresh);
     await db.saveCert(updated);
-    setCert(updated); setPage(0); setSelected(null);
+    setCert(updated); setPage(0); setSelected(null); onDirty(false);
   }
 
   const field = (key: keyof CertHeader, label: string, input: preact.JSX.Element) => (

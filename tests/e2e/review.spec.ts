@@ -70,3 +70,29 @@ test('이 쪽부터 새 확인서로 나누기', async ({ page, browser }) => {
   await page.getByRole('tab', { name: '확인서 목록' }).click();
   await expect(page.getByRole('row').filter({ hasText: '검토 중' })).toHaveCount(2);
 });
+
+test('저장하지 않고 다른 탭으로 가면 묻고, 취소하면 고친 내용이 남는다', async ({ page, browser }) => {
+  await setupYear(page, [...c3, ...c2]);
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, c3) }]);
+  await openFirstCert(page);
+  // 고치지 않았으면 묻지 않는다
+  let asked = '';
+  page.on('dialog', (d) => { asked = d.message(); d.dismiss(); });
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+  await expect(page.getByRole('heading', { name: '학생별 보기' })).toBeVisible();
+  expect(asked).toBe('');
+
+  await openFirstCert(page);
+  await rows(page).first().getByLabel('1행 학번').fill('19999');
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+  expect(asked).toBe('저장하지 않은 고친 내용이 있습니다. 버리고 나갈까요?');
+  await expect(page.getByRole('heading', { name: '확인서 검토' })).toBeVisible();
+  await expect(rows(page).first().getByLabel('1행 학번')).toHaveValue('19999');
+
+  page.removeAllListeners('dialog');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+  await expect(page.getByRole('heading', { name: '학생별 보기' })).toBeVisible();
+  await openFirstCert(page);
+  await expect(rows(page).first().getByLabel('1행 학번')).not.toHaveValue('19999');
+});

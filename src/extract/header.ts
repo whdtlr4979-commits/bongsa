@@ -6,7 +6,7 @@ const CATEGORY_OPTIONS: Exclude<Category, null>[] = ['교육과정내', '교육�
 const AREA_OPTIONS: Exclude<Area, null>[] = ['이웃돕기', '환경보호', '캠페인'];
 
 // OCR이 체크 표시(○ ● O)를 읽는 여러 모양. ^ © " 같은 것은 빈 칸에서 나온 잡음이다.
-const SELECTED_MARK = /[O0oQ○●◯◎@ㅇVv✓]/;
+const SELECTED_MARK = /[O0oQ○●◯◎@ㅇVv✓<]/;
 const PHONE = /0\d{1,2}\s*[)\-.]?\s*\d{3,4}\s*-\s*\d{4}/;
 const HAS_DATE = /(\d{4}\s*[년.]\s*)?\d{1,2}\s*[월%.]\s*\d{1,2}\s*일?/;
 const JUNK_EDGE_START = /^[\s|ㅣ_.,、』」「:;ㆍ·\-—~'"`!]+/;
@@ -24,7 +24,8 @@ const hangulCount = (s: string) => (s.match(/[가-힣]/g) ?? []).length;
 /** 괄호 체크 칸을 순서대로 읽는다. 반환: 선택된 칸 번호(없거나 여럿이면 null), 읽은 칸 수. */
 function readChecks(text: string): { selected: number[]; count: number } {
   const parts = text.split(/[)）]/);
-  const segments = parts.slice(0, -1);
+  // ○ 가 "<)" 처럼 읽히면 닫는 괄호가 하나 더 생긴다: 여는 괄호도 표시도 없는 조각은 버린다.
+  const segments = parts.slice(0, -1).filter((seg) => /[(（。「]/.test(seg) || SELECTED_MARK.test(seg));
   const selected: number[] = [];
   segments.forEach((seg, i) => {
     const opener = Math.max(seg.lastIndexOf('('), seg.lastIndexOf('（'), seg.lastIndexOf('。'), seg.lastIndexOf('「'));
@@ -34,7 +35,29 @@ function readChecks(text: string): { selected: number[]; count: number } {
   return { selected, count: segments.length };
 }
 
-function pickOption<T>(text: string, options: T[]): { value: T | null; sure: boolean } {
+/** 선택지 이름(예: 이웃·환경·캠페)이 모두 읽혔으면 이름 사이 조각마다 체크 표시가 있는지 본다. */
+function pickByName<T>(text: string, options: T[], keywords: string[][]): T | null | undefined {
+  const c = text.replace(/\s+/g, '');
+  const positions: { at: number; len: number }[] = [];
+  let from = 0;
+  for (const kws of keywords) {
+    const hits = kws.map((k) => ({ at: c.indexOf(k, from), len: k.length })).filter((h) => h.at >= 0).sort((a, b) => a.at - b.at);
+    if (hits.length === 0) return undefined;
+    positions.push(hits[0]);
+    from = hits[0].at + hits[0].len;
+  }
+  const chunks = positions.map((p, i) => c.slice(p.at + p.len, i + 1 < positions.length ? positions[i + 1].at : c.length));
+  // 닫는 괄호가 안 보이는 칸이 있으면 그 칸이 비었는지 알 수 없다 → 순서 방식으로 넘긴다.
+  if (chunks.some((chunk) => !/[)）]/.test(chunk))) return undefined;
+  const chosen = chunks
+    .map((chunk, i) => (SELECTED_MARK.test(chunk.replace(/[가-힣]/g, '')) ? i : -1))
+    .filter((i) => i >= 0);
+  return chosen.length === 1 ? options[chosen[0]] : undefined;
+}
+
+function pickOption<T>(text: string, options: T[], keywords: string[][]): { value: T | null; sure: boolean } {
+  const byName = pickByName(text, options, keywords);
+  if (byName !== undefined && byName !== null) return { value: byName, sure: true };
   const { selected, count } = readChecks(text);
   if (selected.length !== 1 || selected[0] >= options.length) return { value: null, sure: false };
   return { value: options[selected[0]], sure: count === options.length };
@@ -66,11 +89,11 @@ export function parseHeader(lines: string[], year: number): { header: CertHeader
     if (/확인서/.test(compact)) continue;
 
     if (/정규|교육과정/.test(compact) && !found.has('category')) {
-      const r = pickOption(afterLabel(line, '구분'), CATEGORY_OPTIONS);
+      const r = pickOption(afterLabel(line, '구분'), CATEGORY_OPTIONS, [['과정내', '내봉사'], ['과정외', '외의']]);
       h.category = r.value; found.add('category');
       if (!r.sure) unsure.add('category');
     } else if (/이웃|환경보호|캠페인|돕기/.test(compact) && !found.has('area')) {
-      const r = pickOption(afterLabel(line, '영역'), AREA_OPTIONS);
+      const r = pickOption(afterLabel(line, '영역'), AREA_OPTIONS, [['이웃', '돕기'], ['환경', '보호'], ['캠페', '페인', '캠패']]);
       h.area = r.value; found.add('area'); sawArea = true;
       if (!r.sure) unsure.add('area');
     } else if (/외\d+명|총\d+|\d학년/.test(compact) && !found.has('declaredTotal')) {

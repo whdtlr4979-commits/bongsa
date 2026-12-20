@@ -61,6 +61,21 @@ describe('parseHeader — 실제 스캔에서 본 OCR 잡음', () => {
     const r = parseHeader(['| . 단체봉사 구분 | 정규교육과정 내 봉사활동( ©) /정규교육과정 외의 봉사활동(0) |'], 2026);
     expect(r.header.category).toBe('교육과정외');
   });
+  it('○ 가 "<)" 로 읽혀 괄호가 하나 더 생겨도 맞게 센다', () => {
+    const r = parseHeader([
+      '단체 봉사 구분 |정규교육과정 내 봉 사 활 동(_ )/ 정규교육과정 외의 봉사활동(<) )',
+      '봉사영역 _ ㅣ이 웃돕기활 동(_ ) 환경보호활동( ) 캠페인활 동 (<))',
+    ], 2026);
+    expect(r.header.category).toBe('교육과정외');
+    expect(r.header.area).toBe('캠페인');
+    expect(r.uncertain).not.toContain('category');
+    expect(r.uncertain).not.toContain('area');
+  });
+  it('여는 괄호가 다른 글자로 읽혀도 선택지 이름 위치로 판정한다', () => {
+    const r = parseHeader(['봉사 영역 이 웃 돕 기 활 동(、 ) 환경 보 호활동” ) 캠페 인 활 동( <) )'], 2026);
+    expect(r.header.area).toBe('캠페인');
+    expect(r.uncertain).not.toContain('area');
+  });
   it('괄호가 하나만 읽혔으면 값은 쓰되 uncertain', () => {
     const r = parseHeader(['단체봉사 구분 ㅣ 정규교육과정 내 봉사활동( O ) / 정규교육과정 외의 BABE('], 2026);
     expect(r.header.category).toBe('교육과정내');

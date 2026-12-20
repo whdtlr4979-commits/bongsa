@@ -29,7 +29,7 @@ export async function createOcr(): Promise<Ocr> {
   return {
     async recognize(img, opts = {}) {
       await worker.setParameters({
-        tessedit_pageseg_mode: String(opts.psm ?? 3) as any,
+        tessedit_pageseg_mode: String(opts.psm ?? 4) as any,
         tessedit_char_whitelist: opts.whitelist ?? '',
         preserve_interword_spaces: '1',
       });

@@ -6,11 +6,13 @@ import { Settings } from './Settings';
 import { Upload } from './Upload';
 import { CertList } from './CertList';
 import { Review } from './Review';
+import { Students } from './Students';
 import './styles.css';
 
 type Tab = 'students' | 'certs' | 'upload' | 'settings';
 const TABS: [Tab, string][] = [['students', '학생별 보기'], ['certs', '확인서 목록'], ['upload', '확인서 올리기'], ['settings', '설정']];
 const YEAR_KEY = 'volunteer-hours.year';
+export const NEW_MANUAL = 'new-manual';
 
 export function App() {
   const [years, setYears] = useState<SchoolYear[] | null>(null);
@@ -66,9 +68,9 @@ export function App() {
         {reviewId ? (
           <Review certId={reviewId} year={year} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
         ) : tab === 'students' ? (
-          <section class="panel"><h2>학생별 보기</h2></section>
+          <Students year={year} certs={certs} onOpenCert={setReviewId} onPending={() => go('certs')} />
         ) : tab === 'certs' ? (
-          <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => {}} />
+          <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => setReviewId(NEW_MANUAL)} />
         ) : tab === 'upload' ? (
           <Upload year={year} onSaved={refresh} onReview={setReviewId} />
         ) : (

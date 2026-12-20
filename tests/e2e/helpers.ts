@@ -35,3 +35,22 @@ export async function uploadPdfs(page: Page, files: { name: string; buffer: Buff
   await page.getByLabel('확인서 PDF 파일').setInputFiles(files.map((f) => ({ ...f, mimeType: 'application/pdf' })));
   for (const f of files) await expect(page.getByRole('row').filter({ hasText: f.name })).toContainText(/완료|실패/, { timeout: 120_000 });
 }
+
+/** 확인서 목록 → 직접 입력으로 확인서를 만든다(OCR 없이). */
+export async function manualCert(page: Page, c: { content: string; date: string; category?: '정규교육과정 내' | '정규교육과정 외'; rows: [string, number][]; done: boolean }) {
+  await page.getByRole('tab', { name: '확인서 목록' }).click();
+  await page.getByRole('button', { name: '직접 입력' }).click();
+  await expect(page.getByRole('heading', { name: '확인서 검토' })).toBeVisible();
+  await page.getByLabel('활동 내용').fill(c.content);
+  await page.getByLabel('봉사 시작일').fill(c.date);
+  await page.getByLabel('봉사 종료일').fill(c.date);
+  await page.getByLabel(c.category ?? '정규교육과정 내').check();
+  for (const [i, [id, h]] of c.rows.entries()) {
+    await page.getByRole('button', { name: '행 추가' }).click();
+    await page.getByLabel(`${i + 1}행 학번`, { exact: true }).fill(id);
+    await page.getByLabel(`${i + 1}행 인정시간`, { exact: true }).fill(String(h));
+  }
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: c.done ? '확인 완료' : '검토 중으로 저장' }).click();
+  await expect(page.getByRole('heading', { name: '확인서 목록' })).toBeVisible();
+}

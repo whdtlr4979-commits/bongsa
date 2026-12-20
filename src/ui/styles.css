@@ -142,3 +142,21 @@ button.suggest { margin-left: .5rem; font-size: .85rem; padding: .1em .5em; bord
   .review { grid-template-columns: 1fr; }
   .viewer { position: static; height: 70vh; }
 }
+
+/* 학생별 보기 */
+.pending { display: block; width: 100%; text-align: left; background: var(--marker); border: 1px solid #e6cf6a; color: #5a4500; padding: .7rem 1rem; margin-bottom: 1rem; border-radius: 4px; }
+.filters { display: flex; gap: .8rem; align-items: flex-end; flex-wrap: wrap; margin: .4rem 0 .6rem; }
+.filters .count { margin-left: auto; }
+table.students tbody tr { cursor: pointer; }
+table.students tbody tr:hover td, table.students tbody tr:focus td { background: #eef2fa; }
+table.students tr.zero td { color: var(--muted); }
+table.students td.strong { font-weight: 700; }
+td.num-left { font-variant-numeric: tabular-nums; }
+.bar-col { width: 18%; }
+th.num { text-align: right; }
+.bar { display: block; height: .55rem; background: var(--ink); border-radius: 0 2px 2px 0; min-width: 1px; }
+tr.zero .bar { display: none; }
+.totals { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: baseline; font-variant-numeric: tabular-nums; }
+.totals strong { font-size: 1.25rem; }
+.back { padding-left: 0; margin-bottom: .6rem; }
+.dup { margin-left: .5rem; }

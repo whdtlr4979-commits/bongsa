@@ -34,6 +34,11 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
 
   useEffect(() => {
     setCert(null); setPage(0); setSelected(null); setChecked(new Set());
+    if (certId === 'new-manual') {
+      const now = new Date().toISOString();
+      setCert({ id: db.newId(), year: year.year, fileName: '직접 입력', pageIds: [], header: emptyHeader(), participants: [], status: 'review', manual: true, uncertain: [], createdAt: now, updatedAt: now });
+      return;
+    }
     db.getCert(certId).then((c) => (c ? setCert({ ...c, participants: flagRows(c.participants, known) }) : setMissing(true)));
   }, [certId]);
 
@@ -74,7 +79,8 @@ export function Review({ certId, year, onDone }: { certId: string; year: SchoolY
     if (status === 'done' && issues > 0 && !confirm(`확인이 필요한 칸이 ${issues}개 있습니다. 그래도 완료할까요?`)) return;
     setSaving(true);
     await db.saveCert({ ...cert!, status, updatedAt: new Date().toISOString() });
-    const next = (await db.listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
+    // 직접 입력한 확인서는 저장 뒤 목록으로 돌아간다. 다음 검토로 넘어가는 것은 스캔본 검토 흐름에서만.
+    const next = cert!.manual ? undefined : (await db.listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
     setSaving(false);
     onDone(next?.id ?? null);

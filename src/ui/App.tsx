@@ -1,3 +1,79 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Certificate, SchoolYear } from '../model/types';
+import * as db from '../store/db';
+import { YearSetup } from './YearSetup';
+import { Settings } from './Settings';
+import { Upload } from './Upload';
+import { CertList } from './CertList';
+import './styles.css';
+
+type Tab = 'students' | 'certs' | 'upload' | 'settings';
+const TABS: [Tab, string][] = [['students', '학생별 보기'], ['certs', '확인서 목록'], ['upload', '확인서 올리기'], ['settings', '설정']];
+const YEAR_KEY = 'volunteer-hours.year';
+
 export function App() {
-  return <h1>봉사활동 모아보기</h1>;
+  const [years, setYears] = useState<SchoolYear[] | null>(null);
+  const [yearNo, setYearNo] = useState<number | null>(() => Number(localStorage.getItem(YEAR_KEY)) || null);
+  const [certs, setCerts] = useState<Certificate[]>([]);
+  const [tab, setTab] = useState<Tab>('students');
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [addingYear, setAddingYear] = useState(false);
+
+  async function refresh() {
+    const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
+    setYears(ys);
+    const current = ys.find((y) => y.year === yearNo) ?? ys[0];
+    if (current) setCerts(await db.listCerts(current.year));
+  }
+  useEffect(() => { refresh(); }, [yearNo]);
+
+  if (years === null) return <p class="loading">불러오는 중…</p>;
+  const year = years.find((y) => y.year === yearNo) ?? years[0];
+
+  async function createYear(y: number) {
+    await db.saveYear({ year: y, roster: null, lastChangeAt: null, lastBackupAt: null });
+    localStorage.setItem(YEAR_KEY, String(y));
+    setAddingYear(false);
+    setYearNo(y);
+    setTab(years!.length === 0 ? 'settings' : 'students');
+    await refresh();
+  }
+  if (!year || addingYear) {
+    return <YearSetup existing={years.map((y) => y.year)} onCreate={createYear} onCancel={year ? () => setAddingYear(false) : undefined} />;
+  }
+
+  const selectYear = (y: number) => { localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); };
+  const go = (t: Tab) => { setReviewId(null); setTab(t); };
+
+  return (
+    <div class="app">
+      <header class="top">
+        <div class="brand">
+          <span class="title">봉사활동 모아보기</span>
+          <select aria-label="학년도 선택" value={year.year} onChange={(e) => selectYear(Number((e.target as HTMLSelectElement).value))}>
+            {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
+          </select>
+          <button class="quiet" onClick={() => setAddingYear(true)}>새 학년도</button>
+        </div>
+        <nav role="tablist" aria-label="화면">
+          {TABS.map(([t, label]) => (
+            <button role="tab" aria-selected={!reviewId && tab === t} class={!reviewId && tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>
+          ))}
+        </nav>
+      </header>
+      <main>
+        {reviewId ? (
+          <section class="panel"><p>검토 화면 준비 중</p><button onClick={() => setReviewId(null)}>돌아가기</button></section>
+        ) : tab === 'students' ? (
+          <section class="panel"><h2>학생별 보기</h2></section>
+        ) : tab === 'certs' ? (
+          <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => {}} />
+        ) : tab === 'upload' ? (
+          <Upload year={year} onSaved={refresh} onReview={setReviewId} />
+        ) : (
+          <Settings year={year} onChange={refresh} />
+        )}
+      </main>
+    </div>
+  );
 }

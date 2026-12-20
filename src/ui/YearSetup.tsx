@@ -1,0 +1,28 @@
+import { useState } from 'preact/hooks';
+
+/** 오늘 날짜 기준 학년도(3월 시작). */
+export const currentSchoolYear = (d = new Date()) => (d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear());
+
+export function YearSetup({ existing, onCreate, onCancel }: { existing: number[]; onCreate: (year: number) => void; onCancel?: () => void }) {
+  const [value, setValue] = useState(String(currentSchoolYear()));
+  const year = Number(value);
+  const valid = Number.isInteger(year) && year >= 2000 && year <= 2100;
+  const dup = existing.includes(year);
+  return (
+    <section class="setup">
+      <h1>봉사활동 모아보기</h1>
+      <p>스캔한 단체봉사활동 실시 확인서를 학생별로 모아 봅니다. 모든 기록은 이 컴퓨터에만 저장됩니다.</p>
+      <form onSubmit={(e) => { e.preventDefault(); if (valid && !dup) onCreate(year); }}>
+        <label>
+          학년도
+          <input type="number" inputMode="numeric" value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)} />
+        </label>
+        {dup && <p class="error">{year}학년도는 이미 있습니다.</p>}
+        <div class="actions">
+          <button type="submit" class="primary" disabled={!valid || dup}>시작하기</button>
+          {onCancel && <button type="button" onClick={onCancel}>취소</button>}
+        </div>
+      </form>
+    </section>
+  );
+}

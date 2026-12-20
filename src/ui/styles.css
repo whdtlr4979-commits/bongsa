@@ -160,3 +160,14 @@ tr.zero .bar { display: none; }
 .totals strong { font-size: 1.25rem; }
 .back { padding-left: 0; margin-bottom: .6rem; }
 .dup { margin-left: .5rem; }
+
+/* 백업 */
+.backup-due { background: var(--marker); border: 1px solid #e6cf6a; color: #5a4500; font-weight: 600; }
+label.file { align-items: flex-start; cursor: pointer; }
+label.file input[type=file] { font-size: .9rem; }
+.backup-import { display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; }
+.panel .actions:has(.backup-import) { align-items: flex-end; gap: 1.5rem; }
+.setup .restore .backup-import { align-items: flex-start; }
+.backup-import .ok { color: var(--ink); margin: 0; }
+.backup-import .error { margin: 0; }
+.setup .restore { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #d9dee8; }

@@ -45,6 +45,7 @@ export function Settings({ year, onChange, extra }: { year: SchoolYear; onChange
   );
 
   return (
+    <>
     <section class="panel">
       <h2>명렬표</h2>
       {year.roster
@@ -72,7 +73,8 @@ export function Settings({ year, onChange, extra }: { year: SchoolYear; onChange
           <button class="primary" onClick={() => apply(pending.file, pending.rows, mapping)}>이 열로 불러오기</button>
         </div>
       )}
-      {extra}
     </section>
+    {extra}
+    </>
   );
 }

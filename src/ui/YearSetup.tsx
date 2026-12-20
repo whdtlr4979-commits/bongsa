@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
+import { BackupImport } from './Backup';
 
 /** 오늘 날짜 기준 학년도(3월 시작). */
 export const currentSchoolYear = (d = new Date()) => (d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear());
 
-export function YearSetup({ existing, onCreate, onCancel }: { existing: number[]; onCreate: (year: number) => void; onCancel?: () => void }) {
+export function YearSetup({ existing, onCreate, onImported, onCancel }: { existing: number[]; onCreate: (year: number) => void; onImported: (year: number) => void; onCancel?: () => void }) {
   const [value, setValue] = useState(String(currentSchoolYear()));
   const year = Number(value);
   const valid = Number.isInteger(year) && year >= 2000 && year <= 2100;
@@ -23,6 +24,10 @@ export function YearSetup({ existing, onCreate, onCancel }: { existing: number[]
           {onCancel && <button type="button" onClick={onCancel}>취소</button>}
         </div>
       </form>
+      <div class="restore">
+        <p>다른 컴퓨터에서 쓰던 기록이 있으면 백업 파일을 불러오세요.</p>
+        <BackupImport onImported={onImported} />
+      </div>
     </section>
   );
 }

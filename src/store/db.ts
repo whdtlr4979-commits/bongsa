@@ -58,6 +58,18 @@ export async function getPage(id: string): Promise<{ blob: Blob; width: number; 
   return { blob: p.blob, width: p.width, height: p.height };
 }
 
+/** 한 학년도를 통째로 바꾼다: 그 학년도의 확인서와 원본 이미지를 지우고 넘겨받은 것으로 채운다. */
+export async function replaceYear(y: SchoolYear, certs: Certificate[], pages: PageRecord[]): Promise<void> {
+  const d = await db();
+  const old = await d.getAllFromIndex('certs', 'year', y.year);
+  const tx = d.transaction(['years', 'certs', 'pages'], 'readwrite');
+  const cs = tx.objectStore('certs'), ps = tx.objectStore('pages');
+  await Promise.all([
+    ...old.map((c) => cs.delete(c.id)), ...old.flatMap((c) => c.pageIds.map((p) => ps.delete(p))),
+    tx.objectStore('years').put(y), ...certs.map((c) => cs.put(c)), ...pages.map((p) => ps.put(p)), tx.done,
+  ]);
+}
+
 /** 시험 전용: DB를 지우고 새로 연다. */
 export async function _resetForTests(): Promise<void> {
   if (dbp) (await dbp).close();

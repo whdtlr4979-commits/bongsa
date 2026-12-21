@@ -12,15 +12,21 @@ async function violations(page: Page): Promise<string[]> {
     const name = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${[...el.classList].map((c) => '.' + c).join('')}「${(el.textContent ?? '').trim().slice(0, 12)}」`;
     const visible = (el: Element) => (el as HTMLElement).checkVisibility?.() && el.getBoundingClientRect().width > 0;
     const body = getComputedStyle(document.body);
-    if (body.fontSize !== '16px') out.push(`body font-size ${body.fontSize}`);
-    if (Math.abs(parseFloat(body.lineHeight) - 25.6) > 0.05) out.push(`body line-height ${body.lineHeight}`);
+    // 참고 앱(특기사항 모음)과 같은 글자·색
+    if (body.fontSize !== '14px') out.push(`body font-size ${body.fontSize}`);
+    if (Math.abs(parseFloat(body.lineHeight) - 21) > 0.05) out.push(`body line-height ${body.lineHeight}`);
+    if (!body.fontFamily.startsWith('"Pretendard Variable"')) out.push(`body font-family ${body.fontFamily}`);
+    if (body.backgroundColor !== 'rgb(245, 246, 248)') out.push(`body background ${body.backgroundColor}`);
+    for (const el of document.querySelectorAll('button.primary')) {
+      if (visible(el) && getComputedStyle(el).backgroundColor !== 'rgb(8, 122, 64)') out.push(`primary 색 ${getComputedStyle(el).backgroundColor} ${name(el)}`);
+    }
 
     const controls = document.querySelectorAll('button, select, input:not([type]), input[type=text], input[type=number], input[type=date], input[type=search], input[type=password]');
     for (const el of controls) {
-      if (!visible(el)) continue;
+      if (!visible(el) || el.getAttribute('role') === 'tab') continue; // 탭은 위쪽 막대 높이를 따른다
       const h = Math.round(el.getBoundingClientRect().height);
-      const compact = el.classList.contains('compact');
-      if (compact ? h !== 32 : h < 40 || h > 44) out.push(`높이 ${h}px ${name(el)}`);
+      const want = el.classList.contains('compact') ? 30 : el.classList.contains('lg') ? 44 : el.classList.contains('stu') ? 40 : 36;
+      if (h !== want) out.push(`높이 ${h}px(기대 ${want}) ${name(el)}`);
     }
 
     const panels = [...document.querySelectorAll('.panel')].filter(visible);

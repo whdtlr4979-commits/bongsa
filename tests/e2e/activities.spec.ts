@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupYear, manualCert, blockNetwork, uploadPdfs } from './helpers';
+import { setupYear, manualCert, blockNetwork, uploadPdfs, newFakeGas, fakeAppsScript, enterShared } from './helpers';
 import { fakeStudents, makeSyntheticPdf } from '../fixtures/make-synthetic';
 
 test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반별로 본다', async ({ page }) => {
@@ -100,4 +100,49 @@ test('활동별 보기: 원본 보기를 누르면 오른쪽에 원문이 열리
   await page.getByRole('region', { name: '3반 확인서 원문' }).getByRole('button', { name: '검토 화면에서 열기' }).click();
   await expect(page.getByRole('heading', { name: '확인서 검토' })).toBeVisible();
   expect(blocked).toEqual([]);
+});
+
+test('원문 쪽을 받아 오는 동안 종이 모양 실루엣을 보여 준다(함께 쓰기)', async ({ page, browser }) => {
+  const roster = fakeStudents(1, 3, 10, 2);
+  const gas = newFakeGas('abc123');
+  gas.handle({ code: 'abc123', action: 'saveYear', args: { year: 2026, roster: { students: roster.map(({ id, name }) => ({ id, name })), sourceFile: 'r.xlsx', importedAt: '2026-03-02T00:00:00.000Z' }, lastChangeAt: null, lastBackupAt: null } });
+  await blockNetwork(page);
+  await fakeAppsScript(page, gas);
+  await enterShared(page, 'abc123');
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, roster.slice(0, 5), { extraPages: [roster.slice(5)] }) }]);
+
+  // 원문 한 쪽(getPage)을 받아 오는 요청을 붙잡아 둔다
+  let release = () => {};
+  let hold = Promise.resolve();
+  const gate = () => { hold = new Promise<void>((r) => { release = r; }); };
+  await page.route('https://script.google.com/macros/s/**', async (route) => {
+    if ((route.request().postData() ?? '').includes('"getPage"')) await hold;
+    return route.fallback();
+  });
+
+  await page.getByRole('tab', { name: '활동별 보기' }).click();
+  await page.getByRole('complementary', { name: '활동 목록' }).locator('button.stu').first().click();
+  gate();
+  await page.getByRole('region', { name: '1학년 3반' }).getByRole('button', { name: '원본 보기' }).click();
+  const viewer = page.getByRole('region', { name: '3반 확인서 원문' });
+  const skeleton = viewer.getByRole('status', { name: '원문 1쪽을 불러오는 중' });
+  await expect(skeleton).toBeVisible();
+  await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toHaveCount(0);
+  release();
+  await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toBeVisible();
+  await expect(skeleton).toHaveCount(0);
+
+  gate();
+  await viewer.getByRole('button', { name: '다음 쪽' }).click();
+  await expect(viewer).toContainText('2 / 2쪽');
+  await expect(viewer.getByRole('status', { name: '원문 2쪽을 불러오는 중' })).toBeVisible();
+  await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toHaveCount(0); // 앞 쪽 그림을 남겨 두지 않는다
+  release();
+  await expect(viewer.getByRole('img', { name: '원본 2쪽' })).toBeVisible();
+
+  gate();
+  await viewer.getByRole('button', { name: '이전 쪽' }).click();
+  await expect(viewer.getByRole('status', { name: '원문 1쪽을 불러오는 중' })).toBeVisible();
+  release();
+  await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toBeVisible();
 });

@@ -292,6 +292,15 @@ label.file input[type=file] { font-size: var(--fs-sm); font-weight: 400; color: 
 .viewer-scroll:active { cursor: grabbing; }
 .sheet { position: relative; margin: 0 auto; }
 .sheet img { display: block; width: 100%; user-select: none; }
+/* 원문 쪽을 받아 오는 동안: 확인서 모양 실루엣이 은은하게 반짝인다 */
+.page-skeleton { position: relative; margin: 0 auto; background: #fff; overflow: hidden; display: flex; flex-direction: column; gap: 2.5%; padding: 7% 8%; box-shadow: 0 1px 2px rgba(30, 37, 48, .08); }
+.page-skeleton span { display: block; border-radius: 3px; background: #E4E7EC; }
+.page-skeleton .sk-title { height: 2.2%; width: 52%; align-self: center; }
+.page-skeleton .sk-head { height: 24%; background: repeating-linear-gradient(#E4E7EC 0 2px, transparent 2px 12.5%), linear-gradient(90deg, #EEF0F3 0 22%, transparent 22%); border: 2px solid #E4E7EC; }
+.page-skeleton .sk-sub { height: 1.6%; width: 30%; align-self: center; }
+.page-skeleton .sk-list { flex: 1; background: repeating-linear-gradient(#E4E7EC 0 2px, transparent 2px 4.5%), repeating-linear-gradient(90deg, #E4E7EC 0 2px, transparent 2px 33.33%); border: 2px solid #E4E7EC; }
+.page-skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, .75) 50%, transparent 75%); transform: translateX(-100%); animation: sk-shimmer 1.3s ease-in-out infinite; }
+@keyframes sk-shimmer { to { transform: translateX(100%); } }
 .hl { position: absolute; background: rgba(255, 214, 0, .35); outline: 2px solid #e0a800; border-radius: 2px; pointer-events: none; }
 
 .fields { display: flex; flex-direction: column; gap: var(--s3); margin-bottom: var(--s4); }

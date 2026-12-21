@@ -205,7 +205,9 @@ label.file input[type=file] { font-size: var(--text-sm); }
 .gate-backdrop [role=dialog] { width: min(440px, 100%); }
 .gate-backdrop .gate { box-shadow: 0 12px 32px rgba(31, 42, 68, .25); }
 label.check { flex-direction: row; align-items: center; gap: var(--space-2); color: var(--ink); font-size: 16px; }
-.actions.end { justify-content: flex-end; }
+/* 들어가기는 오른쪽, 혼자 쓰기 링크는 왼쪽(링크가 없으면 버튼만 오른쪽) */
+.gate-actions { flex-direction: row-reverse; justify-content: space-between; }
+.quiet-link { color: var(--ink-soft); font-size: var(--text-sm); text-underline-offset: 3px; }
 .badge.shared { background: var(--ink); color: #fff; }
 .conflict { background: var(--seal-bg); border-left: 4px solid var(--seal); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); display: flex; gap: var(--space-4); align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .conflict p { margin: 0; color: var(--seal); }

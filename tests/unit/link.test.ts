@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { parseDeploymentId, sharedLink, deploymentFromLocation, rememberCode, recallCode, forgetCode } from '../../src/shared/link';
 
+const DEF = 'AKfycbx_school_default_000001';
+
 const ID = 'AKfycbx_abcdefghijklmnopqrstu';
 const storage = () => {
   const m = new Map<string, string>();
@@ -25,6 +27,22 @@ describe('link', () => {
     expect(deploymentFromLocation(`?s=${ID}`)).toBe(ID);
     expect(deploymentFromLocation('?s=bad')).toBeNull();
     expect(deploymentFromLocation('')).toBeNull();
+  });
+  describe('기본 창구', () => {
+    it('기본 주소로 열면 기본 창구, ?s=가 있으면 그것, ?solo=1이면 혼자 쓰기', () => {
+      expect(deploymentFromLocation('', 'https:', DEF)).toBe(DEF);
+      expect(deploymentFromLocation(`?s=${ID}`, 'https:', DEF)).toBe(ID);
+      expect(deploymentFromLocation('?solo=1', 'https:', DEF)).toBeNull();
+      expect(deploymentFromLocation(`?solo=1&s=${ID}`, 'https:', DEF)).toBeNull();
+    });
+    it('압축 파일(file://) 판은 기본 창구를 쓰지 않는다', () => {
+      expect(deploymentFromLocation('', 'file:', DEF)).toBeNull();
+      expect(deploymentFromLocation(`?s=${ID}`, 'file:', DEF)).toBe(ID);
+    });
+    it('기본 창구의 공유 링크는 기본 주소 그대로', () => {
+      expect(sharedLink(DEF, DEF)).toBe('https://whdtlr4979-commits.github.io/bongsa/');
+      expect(sharedLink(ID, DEF)).toBe(`https://whdtlr4979-commits.github.io/bongsa/?s=${ID}`);
+    });
   });
   describe('코드 기억', () => {
     let session: ReturnType<typeof storage>, local: ReturnType<typeof storage>;

@@ -11,6 +11,7 @@ import { BackupPanel, needsBackup } from './Backup';
 import { buildWorkbook, exportFileName, download } from '../export/excel';
 import { SharedSettings } from './SharedSettings';
 import type { SharedSession } from './CodeGate';
+import { DEFAULT_DEPLOYMENT } from '../shared/link';
 import './styles.css';
 
 type Tab = 'students' | 'certs' | 'upload' | 'settings';
@@ -92,6 +93,7 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
           </select>
           <button class="quiet" onClick={() => { if (mayLeave()) setAddingYear(true); }}>새 학년도</button>
           <a class="quiet guide-link" href="./사용설명서.html" target="_blank" rel="noopener">사용 설명서</a>
+          {!shared && DEFAULT_DEPLOYMENT && location.protocol !== 'file:' && <a class="quiet guide-link" href="./">함께 쓰기로 열기</a>}
           {needsBackup(year) && <button class="backup-due" onClick={() => go('settings')} title="마지막 백업 뒤에 바뀐 기록이 있습니다">백업 필요</button>}
         </div>
         <nav role="tablist" aria-label="화면">

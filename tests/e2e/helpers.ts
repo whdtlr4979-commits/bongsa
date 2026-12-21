@@ -4,7 +4,8 @@ import path from 'node:path';
 export const DIST = path.resolve(process.cwd(), 'dist');
 // APP_URL이 있으면 그 주소(예: 웹 서버에 올린 사이트)로 시험한다. 없으면 dist를 file://로 연다.
 const BASE = process.env.APP_URL?.replace(/\/?$/, '/');
-export const appUrl = (query = '') => (BASE ? `${BASE}index.html${query}` : `file://${DIST}/index.html${query}`);
+// 웹 주소는 기본 창구(함께 쓰기)로 열릴 수 있으므로, 쿼리를 주지 않으면 ?solo=1로 혼자 쓰기를 연다.
+export const appUrl = (query = '') => (BASE ? `${BASE}index.html${query || '?solo=1'}` : `file://${DIST}/index.html${query}`);
 
 /** file: 이외의 모든 요청을 막고 그 목록을 돌려준다. */
 export async function blockNetwork(page: Page): Promise<string[]> {

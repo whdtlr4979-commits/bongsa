@@ -13,12 +13,19 @@ export function parseDeploymentId(input: string): string | null {
   return m && ID_RE.test(m[1]) ? m[1] : null;
 }
 
-/** 다른 선생님께 보낼 링크. 접속 코드는 넣지 않는다. */
-export const sharedLink = (id: string): string => `${SITE}?s=${id}`;
+/** 이 학교 기록 창구의 배포 ID. 정해 두면 기본 주소로 열 때 바로 이 창구로 함께 쓴다(?solo=1이면 혼자 쓰기). */
+export const DEFAULT_DEPLOYMENT: string | null = null;
 
-export function deploymentFromLocation(search: string): string | null {
-  const id = new URLSearchParams(search).get('s');
-  return id && ID_RE.test(id) ? id : null;
+/** 다른 선생님께 보낼 링크. 접속 코드는 넣지 않는다. 기본 창구면 기본 주소 그대로다. */
+export const sharedLink = (id: string, defaultId: string | null = DEFAULT_DEPLOYMENT): string => (id === defaultId ? SITE : `${SITE}?s=${id}`);
+
+/** 이 주소로 열었을 때 쓸 기록 창구. null이면 혼자 쓰기. 압축 파일(file://) 판은 기본 창구를 쓰지 않는다. */
+export function deploymentFromLocation(search: string, protocol = 'https:', defaultId: string | null = DEFAULT_DEPLOYMENT): string | null {
+  const q = new URLSearchParams(search);
+  if (q.has('solo')) return null;
+  const id = q.get('s');
+  if (id) return ID_RE.test(id) ? id : null;
+  return protocol === 'file:' ? null : defaultId;
 }
 
 const key = (id: string) => `volunteer-hours.code.${id}`;

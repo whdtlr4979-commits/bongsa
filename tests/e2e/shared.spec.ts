@@ -249,3 +249,12 @@ test('틀린 시도가 너무 많아 잠기면 코드 화면에 잠시 뒤 다�
   await enterShared(a.page, 'abc123');
   await expect(a.page.getByRole('alert')).toHaveText('잠시 뒤 다시 시도해 주세요.');
 });
+
+test('코드 화면에서 혼자 쓰기로 열 수 있다', async ({ browser }) => {
+  const { gas } = seeded();
+  const a = await teacher(browser, gas);
+  await a.page.goto(appUrl(`?s=${FAKE_ID}`));
+  await a.page.getByRole('link', { name: '혼자 쓰기로 열기' }).click();
+  await expect(a.page.getByText('모든 기록은 이 컴퓨터에만 저장됩니다.')).toBeVisible();
+  expect(a.blocked).toEqual([]);
+});

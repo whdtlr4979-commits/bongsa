@@ -57,7 +57,10 @@ export function CodeGate({ overlay = false, defaultPersist = false, error, onEnt
       <label class="check"><input type="checkbox" checked={persist} onChange={(e) => setPersist((e.target as HTMLInputElement).checked)} />이 컴퓨터에서 기억하기</label>
       <p class="muted">학교 공용 컴퓨터에서는 고르지 마세요.</p>
       {message && <p class="error" role="alert">{message}</p>}
-      <div class="actions end"><button type="submit" class="primary" disabled={busy || !code}>들어가기</button></div>
+      <div class="actions gate-actions">
+        <button type="submit" class="primary" disabled={busy || !code}>들어가기</button>
+        {!overlay && <a href="?solo=1" class="quiet-link">혼자 쓰기로 열기</a>}
+      </div>
     </form>
   );
   return overlay

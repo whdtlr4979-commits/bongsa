@@ -5,6 +5,7 @@ import { flagRows } from '../extract/participants';
 import { parseHours } from '../domain/hours';
 import { splitId } from '../domain/ids';
 import { getStore, newId } from '../store/current';
+import { CodeError, ConflictError } from '../store/types';
 import { PageViewer } from './PageViewer';
 
 const STATUS: Record<Participant['flag'], string> = { ok: '정상', 'unknown-id': '명렬표에 없음', 'no-hours': '시간 없음', duplicate: '중복' };
@@ -27,20 +28,38 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
   const [bulkOpen, setBulkOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hourDrafts, setHourDrafts] = useState<Record<number, string>>({});
+  const [conflict, setConflict] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const roster = year.roster?.students ?? [];
   const names = useMemo(() => new Map(roster.map((s) => [s.id, s.name])), [year.roster]);
   const known = useMemo(() => new Set(roster.map((s) => s.id)), [year.roster]);
 
   useEffect(() => {
-    setCert(null); setPage(0); setSelected(null); setChecked(new Set()); onDirty(false);
+    setCert(null); setPage(0); setSelected(null); setChecked(new Set()); setConflict(false); setSaveError(null); onDirty(false);
     if (certId === 'new-manual') {
       const now = new Date().toISOString();
       setCert({ id: newId(), year: year.year, fileName: '직접 입력', pageIds: [], header: emptyHeader(), participants: [], status: 'review', manual: true, uncertain: [], createdAt: now, updatedAt: now });
       return;
     }
-    getStore().getCert(certId).then((c) => (c ? setCert({ ...c, participants: flagRows(c.participants, known) }) : setMissing(true)));
+    load();
   }, [certId]);
+
+  async function load() {
+    const c = await getStore().getCert(certId);
+    if (c) setCert({ ...c, participants: flagRows(c.participants, known) }); else setMissing(true);
+  }
+  /** 저장이 실패하면 고친 내용은 화면에 그대로 두고 까닭을 알린다. 코드가 틀리면 코드 창이 따로 뜬다. */
+  function failed(e: unknown) {
+    setSaving(false);
+    if (e instanceof ConflictError) setConflict(true);
+    else if (!(e instanceof CodeError)) setSaveError(`저장하지 못했습니다. ${(e as Error).message}`);
+  }
+  async function reload() {
+    setConflict(false); setSaveError(null); setHourDrafts({}); setSelected(null);
+    await load();
+    onDirty(false);
+  }
 
   if (missing) return <section class="panel"><p>확인서를 찾을 수 없습니다.</p><button onClick={() => onDone(null)}>목록으로</button></section>;
   if (!cert) return <section class="panel"><p>불러오는 중…</p></section>;
@@ -89,8 +108,10 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
         : issues > 0 ? `확인이 필요한 칸이 ${issues}개 있습니다. 그래도 완료할까요?` : null;
       if (msg && !confirm(msg)) return;
     }
-    setSaving(true);
-    setCert(await getStore().saveCert({ ...cert!, participants: keep, excludedCount: (cert!.excludedCount ?? 0) + dropped, status, updatedAt: new Date().toISOString() }));
+    setSaving(true); setSaveError(null);
+    try {
+      setCert(await getStore().saveCert({ ...cert!, participants: keep, excludedCount: (cert!.excludedCount ?? 0) + dropped, status, updatedAt: new Date().toISOString() }));
+    } catch (e) { failed(e); return; }
     onDirty(false);
     // 직접 입력한 확인서는 저장 뒤 목록으로 돌아간다. 다음 검토로 넘어가는 것은 스캔본 검토 흐름에서만.
     const next = cert!.manual ? undefined : (await getStore().listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
@@ -110,8 +131,12 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
       uncertain: ['category', 'area', 'startDate', 'org', 'place', 'content', 'confirmDate', 'declaredTotal'], createdAt: now, updatedAt: now,
     };
     const updated = { ...cert!, pageIds: cert!.pageIds.slice(0, page), participants: flagRows(kept, known), updatedAt: now };
-    await getStore().saveCert(fresh);
-    setCert(await getStore().saveCert(updated)); setPage(0); setSelected(null); onDirty(false);
+    setSaveError(null);
+    try {
+      // 남는 쪽을 먼저 저장해야, 판이 맞지 않을 때 새 확인서가 생기지 않는다.
+      setCert(await getStore().saveCert(updated));
+      await getStore().saveCert(fresh);
+    } catch (e) { failed(e); return; } setPage(0); setSelected(null); onDirty(false);
   }
 
   const field = (key: keyof CertHeader, label: string, input: preact.JSX.Element) => (
@@ -217,6 +242,13 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
           {rows.length === 0 && <p class="empty">명단이 비어 있습니다. 학년·반 일괄 추가나 행 추가로 학생을 넣어 주세요.</p>}
         </div>
 
+        {conflict && (
+          <div class="conflict" role="alert">
+            <p>다른 선생님이 먼저 이 확인서를 고쳤습니다. 새로 불러오면 내가 고친 내용은 사라집니다.</p>
+            <button onClick={reload}>새로 불러오기</button>
+          </div>
+        )}
+        {saveError && <p class="error" role="alert">{saveError}</p>}
         <div class="savebar">
           <button disabled={saving} onClick={() => save('review')}>검토 중으로 저장</button>
           <button class="primary" disabled={saving} onClick={() => save('done')}>확인 완료</button>

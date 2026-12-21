@@ -24,11 +24,17 @@ export function Upload({ year, onSaved, onReview }: { year: SchoolYear; onSaved:
       try {
         const ocr = await getOcr();
         const r = await processPdf(file, ocr, known, year.year, (p) => update(i, { detail: `읽는 중 (쪽 ${p.page}/${p.pages})` }));
-        const pageIds = [];
-        for (const img of r.pageImages) pageIds.push(await getStore().savePage(img.blob, img.width, img.height));
-        const now = new Date().toISOString();
         const id = newId();
-        await getStore().saveCert({ ...r.draft, id, pageIds, uncertain: r.uncertain, createdAt: now, updatedAt: now });
+        try {
+          const pageIds = [];
+          for (const img of r.pageImages) pageIds.push(await getStore().savePage(img.blob, img.width, img.height));
+          const now = new Date().toISOString();
+          await getStore().saveCert({ ...r.draft, id, pageIds, uncertain: r.uncertain, createdAt: now, updatedAt: now });
+        } catch (e) {
+          update(i, { state: 'fail', detail: `저장 실패: ${pdfErrorMessage(e)}` });
+          onSaved();
+          continue;
+        }
         const check = r.draft.participants.filter((p) => p.flag !== 'ok').length + r.uncertain.length;
         update(i, { state: 'done', certId: id, detail: `완료 (학생 ${r.draft.participants.length}명, 확인 필요 ${check}칸)` });
       } catch (e) {

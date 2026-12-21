@@ -22,19 +22,23 @@ export async function exportBackup(year: number): Promise<Blob> {
   return blob;
 }
 
-/** 백업 파일로 그 학년도를 통째로 바꾼다. 같은 학년도가 있으면 먼저 묻는다. */
-export async function importBackup(file: File): Promise<{ year: number; certs: number }> {
+/** 백업 파일로 그 학년도를 통째로 바꾼다. 같은 학년도가 있으면 먼저 묻는다. 함께 쓸 때는 하나씩 보내며 진행을 알린다. */
+export async function importBackup(file: File, onProgress?: (done: number, total: number) => void): Promise<{ year: number; certs: number }> {
   let data: Backup;
   try { data = JSON.parse(await file.text()); } catch { throw new Error('백업 파일이 아닙니다.'); }
   if (data?.format !== FORMAT || data.version !== 1 || typeof data.year !== 'number' || !Array.isArray(data.certs) || !Array.isArray(data.pages)) {
     throw new Error('백업 파일이 아닙니다.');
   }
-  if (await getStore().getYear(data.year) && !confirm(`${data.year}학년도 기록을 백업 내용으로 바꿀까요?`)) throw new Error('불러오기를 취소했습니다.');
+  const ask = getStore().kind === 'shared'
+    ? `${data.year}학년도 함께 쓰는 기록을 백업 내용으로 바꿀까요? 다른 선생님들의 기록도 모두 바뀝니다.`
+    : `${data.year}학년도 기록을 백업 내용으로 바꿀까요?`;
+  if (await getStore().getYear(data.year) && !confirm(ask)) throw new Error('불러오기를 취소했습니다.');
   const now = new Date().toISOString();
   await getStore().replaceYear(
     { year: data.year, roster: data.roster ?? null, lastChangeAt: now, lastBackupAt: now },
     data.certs,
     data.pages.map((p) => ({ id: p.id, width: p.width, height: p.height, blob: new Blob([fromBase64(p.jpegBase64)], { type: 'image/jpeg' }) })),
+    onProgress,
   );
   return { year: data.year, certs: data.certs.length };
 }

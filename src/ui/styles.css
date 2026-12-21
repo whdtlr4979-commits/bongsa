@@ -172,3 +172,20 @@ label.file input[type=file] { font-size: .9rem; }
 .backup-import .error { margin: 0; }
 .setup .restore { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #d9dee8; }
 .guide-link { font-size: .9rem; color: var(--ink-soft); }
+
+/* 함께 쓰기 */
+.gate-page { min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; }
+.gate { width: min(440px, calc(100vw - 32px)); margin-top: 12vh; display: flex; flex-direction: column; gap: 16px; border-top: 6px solid var(--ink); }
+.gate h1 { font-size: 1.25rem; margin: 0; }
+.gate p { margin: 0; }
+.gate-backdrop { position: fixed; inset: 0; background: rgba(31, 42, 68, .45); z-index: 20; display: flex; justify-content: center; align-items: flex-start; }
+.gate-backdrop .gate { box-shadow: 0 12px 32px rgba(31, 42, 68, .25); }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+.actions.end { justify-content: flex-end; }
+.badge.shared { background: var(--ink); color: #fff; }
+.conflict { background: var(--seal-bg); border-left: 4px solid var(--seal); padding: 12px 16px; display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+.conflict p { margin: 0; color: var(--seal); }
+.stack { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.stack label.field input { min-width: 320px; }
+.link-box { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.link-box a { word-break: break-all; }

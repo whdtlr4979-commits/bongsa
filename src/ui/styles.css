@@ -229,7 +229,8 @@ tr.zero .bar { display: none; }
 
 /* 활동별 보기: 왼쪽 반 명단 + (원본 보기를 누르면) 오른쪽 원문 */
 .split-main.wide { max-width: 1400px; }
-.stats.info { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr); }
+.stats.info { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 2fr); }
+@media (max-width: 1280px) { .stats.info { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stats.info .stat:nth-child(4) { border-left: 0; } .stats.info .stat:nth-child(n+4) { border-top: 1px solid var(--line-soft); } }
 .stats.info dd { font-size: var(--fs-body); font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
 .act-body { display: grid; gap: var(--s5); align-items: start; }
 .act-viewer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; height: 70vh; order: -1; }
@@ -245,6 +246,7 @@ tr.zero .bar { display: none; }
 @media (max-width: 900px) {
   .stats.info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats.info .stat:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line-soft); }
+  .stats.info .stat:nth-child(4) { border-left: 1px solid var(--line-soft); }
 }
 
 /* 활동별 보기: 반 카드 */

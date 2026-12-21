@@ -57,12 +57,7 @@ export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: stri
         {error && <p class="error">원본 이미지를 불러오지 못했습니다.</p>}
         {loading && (
           <div class="page-skeleton" role="status" aria-label={`원문 ${page + 1}쪽을 불러오는 중`}
-            style={{ width, aspectRatio: `${size.current.width} / ${size.current.height}` }}>
-            <span class="sk-title" />
-            <span class="sk-head" />
-            <span class="sk-sub" />
-            <span class="sk-list" />
-          </div>
+            style={{ width, aspectRatio: `${size.current.width} / ${size.current.height}` }} />
         )}
         {img && !loading && (
           <div class="sheet" style={{ width }}>

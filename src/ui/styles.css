@@ -139,7 +139,7 @@ table.list td { border-bottom: 1px solid var(--line-soft); padding: var(--s2) va
 table.list tbody tr:last-child td { border-bottom: 0; }
 table.list tr.fail td { color: var(--danger); }
 table.list tr.busy td { color: var(--text-2); }
-th.num { text-align: right; }
+table.list th.num { text-align: right; }
 .preview td, .preview th { border: 1px solid var(--line); padding: var(--s1) var(--s2); font-size: var(--fs-xs); white-space: nowrap; }
 
 /* 처음 화면(학년도 만들기)과 접속 코드 화면 */
@@ -227,6 +227,15 @@ tr.zero .bar { display: none; }
 .meta b { color: var(--text-2); font-weight: 600; }
 .meta .push { margin-left: auto; }
 
+/* 활동별 보기: 반 카드 */
+.class-title { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
+.class-title h2 { margin: 0; }
+.class-title .badge { align-self: center; }
+.class-table th:first-child, .class-table th:last-child { width: 20%; }
+.name-cell { display: inline-flex; align-items: center; gap: var(--s2); }
+button.linkish { border: 0; background: none; padding: 0; color: var(--text); font-size: var(--fs-md); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+button.linkish:hover:not(:disabled) { background: none; color: var(--primary); text-decoration-color: var(--primary-line); }
+
 /* 확인서 올리기 */
 .drop { display: flex; align-items: center; justify-content: center; min-height: 140px; border: 2px dashed var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--text-2); cursor: pointer; margin: var(--s3) 0 var(--s4); position: relative; text-align: center; padding: var(--s4); }
 .drop:hover { border-color: var(--primary-line); color: var(--text); }
@@ -293,7 +302,7 @@ button.suggest { margin-left: var(--s2); border-color: var(--danger); color: var
 .savebar { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding: var(--s4) 0 var(--s2); margin-top: var(--s2); position: sticky; bottom: 0; background: var(--surface); }
 .savebar .muted { margin: 0; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
   :root { --top-h: 104px; }
   .top { height: auto; flex-wrap: wrap; gap: 0 var(--s3); padding: var(--s2) var(--s4) 0; }
   .brand { height: 48px; }

@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import { setupYear, manualCert, blockNetwork } from './helpers';
+import { fakeStudents } from '../fixtures/make-synthetic';
+
+test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반별로 본다', async ({ page }) => {
+  const blocked = await blockNetwork(page);
+  const roster = [...fakeStudents(1, 1, 3, 0), ...fakeStudents(1, 3, 3, 0)];
+  await setupYear(page, roster);
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10101', 2], ['10102', 2]], done: true });
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10301', 3]], done: true });
+  await manualCert(page, { content: '캠페인', date: '2026-05-01', rows: [['10103', 1]], done: false });
+
+  await page.getByRole('tab', { name: '활동별 보기' }).click();
+  const side = page.getByRole('complementary', { name: '활동 목록' });
+  const items = side.locator('button.stu');
+  await expect(items).toHaveCount(2);
+  await expect(items.filter({ hasText: '캠페인' })).toContainText('검토 중');
+
+  await items.filter({ hasText: '환경 정화' }).click();
+  await expect(items.filter({ hasText: '환경 정화' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('환경 정화');
+  const stat = (label: string) => page.locator('.stat').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+  await expect(stat('참여 인원')).toHaveText('3명');
+  await expect(stat('총 인정시간')).toHaveText('7시간');
+  await expect(stat('반')).toHaveText('2개');
+  await expect(stat('확인서')).toHaveText('2장');
+
+  const c1 = page.getByRole('region', { name: '1학년 1반' });
+  await expect(c1.locator('tbody tr')).toHaveCount(2);
+  await expect(c1).toContainText('2명 · 4시간');
+  await expect(page.getByRole('region', { name: '1학년 3반' }).locator('tbody tr')).toHaveCount(1);
+
+  await side.getByLabel('활동 검색').fill('캠페');
+  await expect(items).toHaveCount(1);
+  await items.first().click();
+  await expect(page.getByRole('region', { name: '1학년 1반' })).toContainText('검토 중');
+  await expect(stat('참여 인원')).toHaveText('0명');
+
+  await side.getByLabel('활동 검색').fill('');
+  await items.filter({ hasText: '환경 정화' }).click();
+  const name = roster.find((s) => s.id === '10102')!.name;
+  await c1.getByRole('button', { name }).click();
+  await expect(page.getByRole('tab', { name: '학생별 보기' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  expect(blocked).toEqual([]);
+});

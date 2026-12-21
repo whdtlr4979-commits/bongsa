@@ -227,7 +227,11 @@ tr.zero .bar { display: none; }
 .meta b { color: var(--text-2); font-weight: 600; }
 .meta .push { margin-left: auto; }
 
-/* 활동별 보기: 반 카드 */
+/* 활동별 보기: 반 단추 + 고른 반 카드 */
+.class-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: var(--s2); margin: 0 0 var(--s5); }
+.class-picks .cls { gap: var(--s2); }
+.class-picks .cls small { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
+.class-picks .cls[aria-pressed=true] small { color: #fff; opacity: .85; }
 .class-title { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
 .class-title h2 { margin: 0; }
 .class-title .badge { align-self: center; }

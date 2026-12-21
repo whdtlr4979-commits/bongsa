@@ -9,11 +9,13 @@ test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반�
   await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10101', 2], ['10102', 2]], done: true });
   await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10301', 3]], done: true });
   await manualCert(page, { content: '캠페인', date: '2026-05-01', rows: [['10103', 1]], done: false });
+  await manualCert(page, { content: '다른 학년 활동', date: '2026-06-01', rows: [['30101', 2]], done: false }); // 명렬표 학생 0명
 
   await page.getByRole('tab', { name: '활동별 보기' }).click();
   const side = page.getByRole('complementary', { name: '활동 목록' });
   const items = side.locator('button.stu');
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(2); // 0명 활동은 보이지 않는다
+  await expect(side).not.toContainText('다른 학년 활동');
   await expect(items.filter({ hasText: '캠페인' })).toContainText('검토 중');
 
   await items.filter({ hasText: '환경 정화' }).click();
@@ -25,10 +27,17 @@ test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반�
   await expect(stat('반')).toHaveText('2개');
   await expect(stat('확인서')).toHaveText('2장');
 
+  // 학생이 있는 반이 단추로 나오고, 처음엔 첫 반을 보여 준다
+  const picks = page.getByRole('group', { name: '반 고르기' }).getByRole('button');
+  await expect(picks).toHaveText(['1학년 1반2명', '1학년 3반1명']);
+  await expect(picks.first()).toHaveAttribute('aria-pressed', 'true');
   const c1 = page.getByRole('region', { name: '1학년 1반' });
   await expect(c1.locator('tbody tr')).toHaveCount(2);
   await expect(c1).toContainText('2명 · 4시간');
+  await expect(page.getByRole('region', { name: '1학년 3반' })).toHaveCount(0);
+  await picks.filter({ hasText: '1학년 3반' }).click();
   await expect(page.getByRole('region', { name: '1학년 3반' }).locator('tbody tr')).toHaveCount(1);
+  await expect(c1).toHaveCount(0);
 
   await side.getByLabel('활동 검색').fill('캠페');
   await expect(items).toHaveCount(1);

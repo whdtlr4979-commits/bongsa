@@ -27,6 +27,9 @@ ${marked.parse(md)}
 </main></body></html>
 `;
 
+// 사이트에서도 설명서를 볼 수 있게 dist에도 둔다(앱 위쪽 '사용 설명서' 링크).
+fs.writeFileSync(path.join(dist, '사용설명서.html'), guide);
+
 const out = path.join(root, '봉사활동모아보기.zip');
 const zip = zipSync({
   'index.html': fs.readFileSync(path.join(dist, 'index.html')),

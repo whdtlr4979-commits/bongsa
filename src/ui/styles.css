@@ -171,3 +171,4 @@ label.file input[type=file] { font-size: .9rem; }
 .backup-import .ok { color: var(--ink); margin: 0; }
 .backup-import .error { margin: 0; }
 .setup .restore { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #d9dee8; }
+.guide-link { font-size: .9rem; color: var(--ink-soft); }

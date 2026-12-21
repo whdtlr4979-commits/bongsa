@@ -2,14 +2,16 @@ import { Page } from '@playwright/test';
 import path from 'node:path';
 
 export const DIST = path.resolve(process.cwd(), 'dist');
-export const appUrl = (query = '') => `file://${DIST}/index.html${query}`;
+// APP_URL이 있으면 그 주소(예: 웹 서버에 올린 사이트)로 시험한다. 없으면 dist를 file://로 연다.
+const BASE = process.env.APP_URL?.replace(/\/?$/, '/');
+export const appUrl = (query = '') => (BASE ? `${BASE}index.html${query}` : `file://${DIST}/index.html${query}`);
 
 /** file: 이외의 모든 요청을 막고 그 목록을 돌려준다. */
 export async function blockNetwork(page: Page): Promise<string[]> {
   const blocked: string[] = [];
   await page.route('**/*', (route) => {
     const url = route.request().url();
-    if (url.startsWith('file:') || url.startsWith('blob:') || url.startsWith('data:')) return route.continue();
+    if (url.startsWith('file:') || url.startsWith('blob:') || url.startsWith('data:') || (BASE && url.startsWith(BASE))) return route.continue();
     blocked.push(url);
     return route.abort();
   });

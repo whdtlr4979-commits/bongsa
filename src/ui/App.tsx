@@ -81,6 +81,7 @@ export function App() {
             {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
           </select>
           <button class="quiet" onClick={() => { if (mayLeave()) setAddingYear(true); }}>새 학년도</button>
+          <a class="quiet guide-link" href="./사용설명서.html" target="_blank" rel="noopener">사용 설명서</a>
           {needsBackup(year) && <button class="backup-due" onClick={() => go('settings')} title="마지막 백업 뒤에 바뀐 기록이 있습니다">백업 필요</button>}
         </div>
         <nav role="tablist" aria-label="화면">

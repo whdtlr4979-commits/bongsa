@@ -6,16 +6,26 @@ type Zoom = 'fit' | 1 | 2;
 
 /** 원본 쪽 이미지. 선택한 행의 글자 위치(box)를 노랗게 강조한다. */
 export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: string[]; page: number; onPage: (p: number) => void; highlight?: Box }) {
-  const [img, setImg] = useState<{ url: string; width: number; height: number } | null>(null);
+  const [img, setImg] = useState<{ id: string; url: string; width: number; height: number } | null>(null);
+  // 마지막으로 본 쪽 크기(실루엣을 같은 모양으로 그리려고). 처음엔 A4 세로.
+  const size = useRef({ width: 1240, height: 1754 });
   const [zoom, setZoom] = useState<Zoom>('fit');
   const [error, setError] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let url = '';
+    let alive = true;
+    const id = pageIds[page];
     setError(false);
-    getStore().getPage(pageIds[page]).then((p) => { url = URL.createObjectURL(p.blob); setImg({ url, width: p.width, height: p.height }); }).catch(() => setError(true));
-    return () => { if (url) URL.revokeObjectURL(url); };
+    setImg(null); // 앞 쪽 그림을 남기지 않고 실루엣을 보인다
+    getStore().getPage(id).then((p) => {
+      if (!alive) return;
+      url = URL.createObjectURL(p.blob);
+      size.current = { width: p.width, height: p.height };
+      setImg({ id, url, width: p.width, height: p.height });
+    }).catch(() => { if (alive) setError(true); });
+    return () => { alive = false; if (url) URL.revokeObjectURL(url); };
   }, [pageIds[page]]);
 
   // 강조한 위치가 보이도록 스크롤한다.
@@ -31,7 +41,8 @@ export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: stri
   const onMove = (e: PointerEvent) => { const d = drag.current; if (!d) return; const s = scroller.current!; s.scrollLeft = d.l - (e.clientX - d.x); s.scrollTop = d.t - (e.clientY - d.y); };
   const onUp = () => { drag.current = null; };
 
-  const width = zoom === 'fit' ? '100%' : `${(img?.width ?? 0) * zoom}px`;
+  const width = zoom === 'fit' ? '100%' : `${(img?.width ?? size.current.width) * zoom}px`;
+  const loading = !error && (!img || img.id !== pageIds[page]);
   const hl = highlight && highlight.page === page && img ? highlight : null;
   return (
     <div class="viewer">
@@ -44,7 +55,16 @@ export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: stri
       </div>
       <div class="viewer-scroll" ref={scroller} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
         {error && <p class="error">원본 이미지를 불러오지 못했습니다.</p>}
-        {img && (
+        {loading && (
+          <div class="page-skeleton" role="status" aria-label={`원문 ${page + 1}쪽을 불러오는 중`}
+            style={{ width, aspectRatio: `${size.current.width} / ${size.current.height}` }}>
+            <span class="sk-title" />
+            <span class="sk-head" />
+            <span class="sk-sub" />
+            <span class="sk-list" />
+          </div>
+        )}
+        {img && !loading && (
           <div class="sheet" style={{ width }}>
             <img src={img.url} alt={`원본 ${page + 1}쪽`} draggable={false} />
             {hl && (

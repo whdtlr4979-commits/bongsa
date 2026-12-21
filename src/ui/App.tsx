@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
-import * as db from '../store/db';
+import { getStore } from '../store/current';
 import { YearSetup } from './YearSetup';
 import { Settings } from './Settings';
 import { Upload } from './Upload';
@@ -9,20 +9,24 @@ import { Review } from './Review';
 import { Students } from './Students';
 import { BackupPanel, needsBackup } from './Backup';
 import { buildWorkbook, exportFileName, download } from '../export/excel';
+import { SharedSettings } from './SharedSettings';
+import type { SharedSession } from './CodeGate';
 import './styles.css';
 
 type Tab = 'students' | 'certs' | 'upload' | 'settings';
 const TABS: [Tab, string][] = [['students', '학생별 보기'], ['certs', '확인서 목록'], ['upload', '확인서 올리기'], ['settings', '설정']];
-const YEAR_KEY = 'volunteer-hours.year';
 export const NEW_MANUAL = 'new-manual';
 
-export function App() {
+export function App({ shared }: { shared?: SharedSession } = {}) {
+  // 함께 쓸 때는 고른 학년도를 따로 기억한다(혼자 쓰는 기록과 섞이지 않게).
+  const YEAR_KEY = shared ? 'volunteer-hours.shared.year' : 'volunteer-hours.year';
   const [years, setYears] = useState<SchoolYear[] | null>(null);
   const [yearNo, setYearNo] = useState<number | null>(() => Number(localStorage.getItem(YEAR_KEY)) || null);
   const [certs, setCerts] = useState<Certificate[]>([]);
   const [tab, setTab] = useState<Tab>('students');
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [addingYear, setAddingYear] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // 검토 화면에 저장하지 않은 고친 내용이 있는지
   const dirty = useRef(false);
   useEffect(() => {
@@ -39,18 +43,23 @@ export function App() {
   };
 
   async function refresh() {
-    const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
-    setYears(ys);
-    const current = ys.find((y) => y.year === yearNo) ?? ys[0];
-    if (current) setCerts(await db.listCerts(current.year));
+    try {
+      const ys = (await getStore().listYears()).sort((a, b) => b.year - a.year);
+      setYears(ys);
+      const current = ys.find((y) => y.year === yearNo) ?? ys[0];
+      if (current) setCerts(await getStore().listCerts(current.year));
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(`기록을 불러오지 못했습니다. ${(e as Error).message}`);
+    }
   }
   useEffect(() => { refresh(); }, [yearNo]);
 
-  if (years === null) return <p class="loading">불러오는 중…</p>;
+  if (years === null) return loadError ? <p class="error loading" role="alert">{loadError}</p> : <p class="loading">불러오는 중…</p>;
   const year = years.find((y) => y.year === yearNo) ?? years[0];
 
   async function createYear(y: number) {
-    await db.saveYear({ year: y, roster: null, lastChangeAt: null, lastBackupAt: null });
+    await getStore().saveYear({ year: y, roster: null, lastChangeAt: null, lastBackupAt: null });
     localStorage.setItem(YEAR_KEY, String(y));
     setAddingYear(false);
     setYearNo(y);
@@ -61,12 +70,12 @@ export function App() {
     localStorage.setItem(YEAR_KEY, String(y));
     setAddingYear(false); setReviewId(null); setTab('students');
     setYearNo(y);
-    const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
+    const ys = (await getStore().listYears()).sort((a, b) => b.year - a.year);
     setYears(ys);
-    setCerts(await db.listCerts(y));
+    setCerts(await getStore().listCerts(y));
   }
   if (!year || addingYear) {
-    return <YearSetup existing={years.map((y) => y.year)} onCreate={createYear} onImported={imported} onCancel={year ? () => setAddingYear(false) : undefined} />;
+    return <YearSetup shared={!!shared} existing={years.map((y) => y.year)} onCreate={createYear} onImported={imported} onCancel={year ? () => setAddingYear(false) : undefined} />;
   }
 
   const selectYear = (y: number) => { if (!mayLeave()) return false; localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); return true; };
@@ -77,6 +86,7 @@ export function App() {
       <header class="top">
         <div class="brand">
           <span class="title">봉사활동 모아보기</span>
+          {shared && <span class="badge shared">함께 쓰기</span>}
           <select aria-label="학년도 선택" value={year.year} onChange={(e) => { const el = e.target as HTMLSelectElement; if (!selectYear(Number(el.value))) el.value = String(year.year); }}>
             {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
           </select>
@@ -91,6 +101,7 @@ export function App() {
         </nav>
       </header>
       <main>
+        {loadError && <p class="error" role="alert">{loadError}</p>}
         {reviewId ? (
           <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
         ) : tab === 'students' ? (
@@ -99,7 +110,7 @@ export function App() {
         ) : tab === 'certs' ? (
           <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => setReviewId(NEW_MANUAL)} />
         ) : tab === 'upload' ? null : (
-          <Settings year={year} onChange={refresh} extra={<BackupPanel year={year} onChange={refresh} onImported={imported} />} />
+          <Settings year={year} onChange={refresh} extra={<><BackupPanel year={year} shared={!!shared} onChange={refresh} onImported={imported} /><SharedSettings shared={shared} /></>} />
         )}
         {/* 올리기 화면은 다른 탭에 가도 계속 살아 있어 진행 상황이 남는다 */}
         <div hidden={!!reviewId || tab !== 'upload'}>

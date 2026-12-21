@@ -56,3 +56,38 @@ export async function manualCert(page: Page, c: { content: string; date: string;
   await page.getByRole('button', { name: c.done ? '확인 완료' : '검토 중으로 저장' }).click();
   await expect(page.getByRole('heading', { name: '확인서 목록' })).toBeVisible();
 }
+
+import { loadAppsScript, type AppsScript } from '../gas/load';
+
+export const FAKE_ID = 'AKfycbx_fake_deployment_0001';
+export type FakeGas = AppsScript & { failNext: Map<string, number> };
+
+/** 설치를 마친 가짜 기록 창구. code를 주면 그 코드로 등록해 둔다. */
+export function newFakeGas(code?: string): FakeGas {
+  const gas = Object.assign(loadAppsScript(), { failNext: new Map<string, number>() });
+  gas.설치();
+  if (code) gas.handle({ action: 'setCode', args: { new: code } });
+  return gas;
+}
+
+/** script.google.com 요청을 가짜 창구로 답한다. 여러 페이지가 같은 gas를 넘기면 같은 기록을 함께 쓴다.
+ *  gas.failNext에 동작 이름과 횟수를 넣으면 그 요청을 네트워크 오류로 끊는다. */
+export async function fakeAppsScript(page: Page, gas: FakeGas) {
+  await page.route('https://script.google.com/macros/s/**', async (route) => {
+    const body = route.request().postData() ?? '';
+    let action = '';
+    try { action = JSON.parse(body).action; } catch { /* 그대로 넘김 */ }
+    const n = gas.failNext.get(action) ?? 0;
+    if (n > 0) { gas.failNext.set(action, n - 1); return route.abort('failed'); }
+    const out = gas.doPost({ postData: { contents: body } }).getContent();
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: out });
+  });
+}
+
+/** 함께 쓰기 링크(file:// 판)를 열고 코드를 넣어 들어간다. */
+export async function enterShared(page: Page, code: string, remember = false) {
+  await page.goto(appUrl(`?s=${FAKE_ID}`));
+  await page.getByLabel('접속 코드').fill(code);
+  if (remember) await page.getByLabel('이 컴퓨터에서 기억하기').check();
+  await page.getByRole('button', { name: '들어가기' }).click();
+}

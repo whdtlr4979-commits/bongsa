@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as db from '../../src/store/db';
 import { exportBackup, importBackup } from '../../src/export/backup';
 import { cert } from './fixtures';
+import { setStore } from '../../src/store/current';
+import { RemoteError } from '../../src/store/types';
 
 beforeEach(async () => { await db._resetForTests(); vi.unstubAllGlobals(); });
 const asFile = async (b: Blob, name = 'b.json') => new File([await b.arrayBuffer()], name);
@@ -45,5 +47,18 @@ describe('backup', () => {
   it('다른 파일은 거부한다', async () => {
     await expect(importBackup(new File(['{"a":1}'], 'x.json'))).rejects.toThrow('백업 파일이 아닙니다');
     await expect(importBackup(new File(['not json'], 'x.json'))).rejects.toThrow('백업 파일이 아닙니다');
+  });
+  it('원본 이미지를 받다 연결이 끊기면 빠진 백업을 만들지 않고 알린다', async () => {
+    await db.saveYear({ year: 2026, roster: null, lastChangeAt: null, lastBackupAt: null });
+    const pid = await db.savePage(new Blob([new Uint8Array([1])], { type: 'image/jpeg' }), 1, 1);
+    await db.saveCert({ ...cert({ rows: [] }), pageIds: [pid, 'gone'] });
+    setStore({ ...db.localStore, getPage: async (id) => { if (id === pid) throw new RemoteError(); return db.localStore.getPage(id); } });
+    try {
+      await expect(exportBackup(2026)).rejects.toBeInstanceOf(RemoteError);
+      expect((await db.getYear(2026))!.lastBackupAt).toBeNull();
+    } finally { setStore(db.localStore); }
+    // 원래 없는 쪽은 지금처럼 건너뛴다
+    const json = JSON.parse(await (await exportBackup(2026)).text());
+    expect(json.pages.map((p: { id: string }) => p.id)).toEqual([pid]);
   });
 });

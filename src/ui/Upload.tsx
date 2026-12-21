@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { SchoolYear } from '../model/types';
 import { getOcr } from '../ocr/shared';
 import { processPdf } from '../extract/pipeline';
-import * as db from '../store/db';
+import { getStore, newId } from '../store/current';
 import { pdfErrorMessage } from '../pdf/errors';
 
 type Item = { name: string; state: 'wait' | 'busy' | 'done' | 'fail'; detail: string; certId?: string };
@@ -24,11 +24,17 @@ export function Upload({ year, onSaved, onReview }: { year: SchoolYear; onSaved:
       try {
         const ocr = await getOcr();
         const r = await processPdf(file, ocr, known, year.year, (p) => update(i, { detail: `읽는 중 (쪽 ${p.page}/${p.pages})` }));
-        const pageIds = [];
-        for (const img of r.pageImages) pageIds.push(await db.savePage(img.blob, img.width, img.height));
-        const now = new Date().toISOString();
-        const id = db.newId();
-        await db.saveCert({ ...r.draft, id, pageIds, uncertain: r.uncertain, createdAt: now, updatedAt: now });
+        const id = newId();
+        try {
+          const pageIds = [];
+          for (const img of r.pageImages) pageIds.push(await getStore().savePage(img.blob, img.width, img.height));
+          const now = new Date().toISOString();
+          await getStore().saveCert({ ...r.draft, id, pageIds, uncertain: r.uncertain, createdAt: now, updatedAt: now });
+        } catch (e) {
+          update(i, { state: 'fail', detail: `저장 실패: ${pdfErrorMessage(e)}` });
+          onSaved();
+          continue;
+        }
         const check = r.draft.participants.filter((p) => p.flag !== 'ok').length + r.uncertain.length;
         update(i, { state: 'done', certId: id, detail: `완료 (학생 ${r.draft.participants.length}명, 확인 필요 ${check}칸)` });
       } catch (e) {

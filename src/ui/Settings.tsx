@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { SchoolYear } from '../model/types';
 import { readSheetRows } from '../roster/readSheet';
 import { detectMapping, parseRosterRows, type ColumnMapping } from '../roster/parseRoster';
-import * as db from '../store/db';
+import { getStore } from '../store/current';
 
 type Pending = { file: File; rows: string[][] };
 
@@ -14,7 +14,7 @@ export function Settings({ year, onChange, extra }: { year: SchoolYear; onChange
   async function apply(file: File, rows: string[][], m: ColumnMapping) {
     const { students, skipped } = parseRosterRows(rows, m);
     if (students.length === 0) { setMessage('학생을 한 명도 찾지 못했습니다. 열을 다시 골라 주세요.'); return; }
-    await db.saveYear({ ...year, roster: { students, sourceFile: file.name, importedAt: new Date().toISOString() }, lastChangeAt: new Date().toISOString() });
+    await getStore().saveYear({ ...year, roster: { students, sourceFile: file.name, importedAt: new Date().toISOString() }, lastChangeAt: new Date().toISOString() });
     setPending(null);
     setMessage(`학생 ${students.length}명을 불러왔습니다${skipped.length ? `(건너뛴 줄 ${skipped.length}개)` : ''}.`);
     onChange();

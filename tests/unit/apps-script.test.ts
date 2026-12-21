@@ -139,3 +139,20 @@ describe('doPost', () => {
     expect(gas.fakes.folders.size).toBe(1);
   });
 });
+
+describe('시트가 작은따옴표를 값에 남기더라도', () => {
+  it('확인서·명렬표를 그대로 읽는다', () => {
+    const kept = loadAppsScript();
+    // 실제 시트 동작을 확인할 수 없으므로, 작은따옴표가 값에 남는 시트에서도 읽을 수 있어야 한다.
+    kept.fakes.keepQuote = true;
+    kept.설치();
+    const c = (action: string, args?: unknown) => JSON.parse(JSON.stringify(kept.handle({ code: 'abc123', action, args })));
+    kept.handle({ action: 'setCode', args: { new: 'abc123' } });
+    const y = { year: 2026, roster: { students: [{ id: '10101', name: '학생001' }], sourceFile: 'r.xlsx', importedAt: '2026-03-02T09:00:00.000Z' }, lastChangeAt: null, lastBackupAt: null };
+    expect(c('saveYear', y).ok).toBe(true);
+    expect(c('listYears').data).toEqual([y]);
+    const saved = c('saveCert', cert({ rows: [['10101', 2]] })).data;
+    expect(c('listCerts', 2026).data).toEqual([saved]);
+    expect(c('saveCert', saved).data.version).toBe(2);
+  });
+});

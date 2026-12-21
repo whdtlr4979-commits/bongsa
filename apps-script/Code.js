@@ -166,9 +166,14 @@ function sheet(name) {
   return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')).getSheetByName(name);
 }
 
+/** 읽은 값을 글자로. 시트가 작은따옴표를 값에 남기는 경우에도 떼어 낸다. */
+function str(v) {
+  if (v === null || v === undefined) return '';
+  var s = String(v);
+  return s.charAt(0) === "'" ? s.slice(1) : s;
+}
 /** 시트가 숫자·날짜·수식으로 바꾸지 않도록 글자 칸은 작은따옴표를 붙여 쓴다. */
-function text(v) { return v === null || v === undefined || v === '' ? '' : "'" + String(v); }
-function str(v) { return v === null || v === undefined ? '' : String(v); }
+function text(v) { var s = str(v); return s === '' ? '' : "'" + s; }
 function orNull(v) { var s = str(v); return s === '' ? null : s; }
 
 /** 머리 행을 뺀 값들 */

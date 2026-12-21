@@ -29,6 +29,8 @@ export class CodeError extends Error {
 export class LockedError extends Error {
   constructor(message = '잠시 뒤 다시 시도해 주세요.') { super(message); this.name = 'LockedError'; }
 }
+/** 원래 없는 쪽 이미지(이 컴퓨터·기록 창구 같은 문구) */
+export const PAGE_MISSING = '원본 이미지를 찾을 수 없습니다.';
 export const REMOTE_MESSAGE = '기록 창구에 연결하지 못했습니다. 웹 앱 배포 설정(접근 권한: 모든 사용자)을 확인해 주세요.';
 export class RemoteError extends Error {
   constructor(message = REMOTE_MESSAGE) { super(message); this.name = 'RemoteError'; }

@@ -1,5 +1,6 @@
 import { getStore } from '../store/current';
 import { toBase64, fromBase64 } from '../store/base64';
+import { PAGE_MISSING } from '../store/types';
 import type { Certificate, SchoolYear } from '../model/types';
 
 const FORMAT = 'volunteer-hours-backup';
@@ -13,7 +14,8 @@ export async function exportBackup(year: number): Promise<Blob> {
   const certs = await getStore().listCerts(year);
   const pages: BackupPage[] = [];
   for (const c of certs) for (const id of c.pageIds) {
-    const p = await getStore().getPage(id).catch(() => null);
+    // 원래 없는 쪽만 건너뛴다. 연결이 끊긴 것은 빠진 백업이 되지 않도록 그대로 알린다.
+    const p = await getStore().getPage(id).catch((e: unknown) => { if (e instanceof Error && e.message === PAGE_MISSING) return null; throw e; });
     if (p) pages.push({ id, width: p.width, height: p.height, jpegBase64: toBase64(new Uint8Array(await p.blob.arrayBuffer())) });
   }
   const data: Backup = { format: FORMAT, version: 1, year, roster: y.roster, certs, pages };

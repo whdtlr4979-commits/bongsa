@@ -1,6 +1,6 @@
 import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Certificate, SchoolYear } from '../model/types';
-import type { PageRecord, Store } from './types';
+import { PAGE_MISSING, type PageRecord, type Store } from './types';
 interface Schema extends DBSchema {
   years: { key: number; value: SchoolYear };
   certs: { key: string; value: Certificate; indexes: { year: number } };
@@ -53,7 +53,7 @@ export async function savePage(blob: Blob, width: number, height: number, id = n
 }
 export async function getPage(id: string): Promise<{ blob: Blob; width: number; height: number }> {
   const p = await (await db()).get('pages', id);
-  if (!p) throw new Error('원본 이미지를 찾을 수 없습니다.');
+  if (!p) throw new Error(PAGE_MISSING);
   return { blob: p.blob, width: p.width, height: p.height };
 }
 

@@ -5,26 +5,27 @@ type Cell = string | number;
 const signed = (buf: Uint8Array) => Array.from(buf, (b) => (b > 127 ? b - 256 : b));
 const unsigned = (bytes: number[]) => Uint8Array.from(bytes, (b) => b & 255);
 
-function toCell(v: unknown): Cell {
+function toCell(v: unknown, keepQuote = false): Cell {
   if (typeof v === 'number') return v;
   const s = v == null ? '' : String(v);
-  if (s.startsWith("'")) return s.slice(1);
+  if (s.startsWith("'")) return keepQuote ? s : s.slice(1);
   if (s.startsWith('=')) return '#ERROR!';
   if (s.trim() !== '' && !Number.isNaN(Number(s))) return Number(s);
   return s;
 }
 
+type Opts = { keepQuote: boolean };
 class FakeSheet {
   rows: Cell[][] = [];
   maxRows = 1000;
-  constructor(public name: string) {}
+  constructor(public name: string, private opts: Opts) {}
   getName() { return this.name; }
   setName(n: string) { this.name = n; return this; }
   getLastRow() { return this.rows.length; }
   getMaxRows() { return this.maxRows; }
   insertRowsAfter(_after: number, n: number) { this.maxRows += n; return this; }
   appendRow(values: unknown[]) {
-    this.rows.push(values.map(toCell));
+    this.rows.push(values.map((v) => toCell(v, this.opts.keepQuote)));
     this.maxRows = Math.max(this.maxRows, this.rows.length);
     return this;
   }
@@ -46,7 +47,7 @@ class FakeSheet {
         if (values.length !== nr || values.some((v) => v.length !== nc)) throw new Error('값 크기가 범위와 다릅니다');
         values.forEach((v, i) => {
           while (this.rows.length < r + i) this.rows.push([]);
-          this.rows[r - 1 + i] = v.map(toCell);
+          this.rows[r - 1 + i] = v.map((x) => toCell(x, this.opts.keepQuote));
         });
       },
     };
@@ -54,12 +55,12 @@ class FakeSheet {
 }
 
 class FakeSpreadsheet {
-  sheets: FakeSheet[] = [new FakeSheet('시트1')];
-  constructor(public id: string, public name: string) {}
+  sheets: FakeSheet[];
+  constructor(public id: string, public name: string, private opts: Opts) { this.sheets = [new FakeSheet('시트1', opts)]; }
   getId() { return this.id; }
   getSheets() { return this.sheets; }
   getSheetByName(n: string) { return this.sheets.find((s) => s.name === n) ?? null; }
-  insertSheet(n: string) { const s = new FakeSheet(n); this.sheets.push(s); return s; }
+  insertSheet(n: string) { const s = new FakeSheet(n, this.opts); this.sheets.push(s); return s; }
 }
 
 class FakeBlob {
@@ -94,6 +95,8 @@ export function createFakes() {
   const files: FakeFile[] = [];
   const JSON_MIME = 'application/json';
   let locked = false;
+  /** 참이면 작은따옴표를 값에 그대로 남기는 시트를 흉내 낸다. */
+  const opts: Opts = { keepQuote: false };
 
   const folder = (id: string) => ({
     getId: () => id,
@@ -132,7 +135,7 @@ export function createFakes() {
       getUuid: () => randomUUID(),
     },
     SpreadsheetApp: {
-      create: (name: string) => { const s = new FakeSpreadsheet(randomUUID(), name); spreadsheets.set(s.id, s); return s; },
+      create: (name: string) => { const s = new FakeSpreadsheet(randomUUID(), name, opts); spreadsheets.set(s.id, s); return s; },
       openById: (id: string) => { const s = spreadsheets.get(id); if (!s) throw new Error('없는 시트'); return s; },
     },
     DriveApp: {
@@ -148,6 +151,9 @@ export function createFakes() {
       },
     },
   };
-  return { globals, clock, props, sleeps, spreadsheets, folders, files, JSON_MIME, isLocked: () => locked };
+  return {
+    get keepQuote() { return opts.keepQuote; },
+    set keepQuote(v: boolean) { opts.keepQuote = v; },
+    globals, clock, props, sleeps, spreadsheets, folders, files, JSON_MIME, isLocked: () => locked };
 }
 export type Fakes = ReturnType<typeof createFakes>;

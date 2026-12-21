@@ -106,6 +106,7 @@ function ActivityDetail({ g, cards, certs, viewing, onView, onOpenCert, onOpenSt
         ['종료일자', g.endDate ?? '없음', ''],
         ['봉사활동 영역', joined(mine.map((c) => c.header.area)), ''],
         ['봉사활동 기관', joined(mine.map((c) => c.header.org)), ''],
+        ['봉사활동 장소', joined(mine.map((c) => c.header.place)), ''],
         ['봉사활동 내용', g.content, ''],
       ]} />
       <div class={shown ? 'act-body with-viewer' : 'act-body'}>

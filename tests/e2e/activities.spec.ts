@@ -23,12 +23,13 @@ test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('환경 정화');
   // 위쪽 칸: 시작일자·종료일자·봉사활동 영역·봉사활동 기관·봉사활동 내용
   const stats = page.locator('.stat dt');
-  await expect(stats).toHaveText(['시작일자', '종료일자', '봉사활동 영역', '봉사활동 기관', '봉사활동 내용']);
+  await expect(stats).toHaveText(['시작일자', '종료일자', '봉사활동 영역', '봉사활동 기관', '봉사활동 장소', '봉사활동 내용']);
   const stat = (label: string) => page.locator('.stat').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
   await expect(stat('시작일자')).toHaveText('2026-04-01');
   await expect(stat('종료일자')).toHaveText('2026-04-01');
   await expect(stat('봉사활동 영역')).toHaveText('없음');
   await expect(stat('봉사활동 기관')).toHaveText('없음');
+  await expect(stat('봉사활동 장소')).toHaveText('없음');
   await expect(stat('봉사활동 내용')).toHaveText('환경 정화');
   await expect(page.getByRole('region', { name: '확인서 내용' })).toHaveCount(0); // 확인서 내용 카드는 없앴다
   await expect(page.getByRole('region', { name: /원문/ })).toHaveCount(0); // 원문은 원본 보기를 눌러야 나온다
@@ -78,6 +79,7 @@ test('활동별 보기: 원본 보기를 누르면 오른쪽에 원문이 열리
   await page.getByRole('tab', { name: '활동별 보기' }).click();
   await page.getByRole('complementary', { name: '활동 목록' }).locator('button.stu').first().click();
   await expect(page.locator('.stat').filter({ hasText: '시작일자' }).locator('dd')).toHaveText('2026-05-02');
+  await expect(page.locator('.stat').filter({ hasText: '봉사활동 장소' }).locator('dd')).toHaveText('가상고등학교');
 
   await page.getByRole('region', { name: '1학년 3반' }).getByRole('button', { name: '원본 보기' }).click();
   const viewer = page.getByRole('region', { name: '3반 확인서 원문' });

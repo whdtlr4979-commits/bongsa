@@ -66,6 +66,7 @@ test('모든 화면의 간격·글자·버튼 높이가 규격과 같다', async
   const screens: [string, () => Promise<void>][] = [
     ['학생별 보기', async () => { await page.getByRole('tab', { name: '학생별 보기' }).click(); await expect(page.getByRole('table', { name: '학생별 봉사시간' })).toBeVisible(); }],
     ['학생 한 명', async () => { await page.getByRole('table', { name: '학생별 봉사시간' }).locator('tbody tr').first().click(); }],
+    ['활동별 보기', async () => { await page.getByRole('tab', { name: '활동별 보기' }).click(); await page.getByRole('complementary', { name: '활동 목록' }).locator('button.stu').first().click(); await expect(page.getByRole('region', { name: /반$/ }).first()).toBeVisible(); }],
     ['확인서 목록', async () => { await page.getByRole('tab', { name: '확인서 목록' }).click(); await expect(page.getByRole('heading', { name: '확인서 목록' })).toBeVisible(); }],
     ['확인서 올리기', async () => { await page.getByRole('tab', { name: '확인서 올리기' }).click(); await expect(page.getByRole('heading', { name: '확인서 올리기' })).toBeVisible(); }],
     ['설정', async () => { await page.getByRole('tab', { name: '설정' }).click(); await expect(page.getByRole('heading', { name: '함께 쓰기' })).toBeVisible(); }],
@@ -101,7 +102,7 @@ test('모든 화면의 간격·글자·버튼 높이가 규격과 같다', async
 test('주요 버튼은 화면마다 하나뿐이다', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await setupYear(page, c3);
-  for (const tab of ['학생별 보기', '확인서 목록', '확인서 올리기', '설정']) {
+  for (const tab of ['학생별 보기', '활동별 보기', '확인서 목록', '확인서 올리기', '설정']) {
     await page.getByRole('tab', { name: tab }).click();
     expect(await page.locator('button.primary:visible').count(), tab).toBeLessThanOrEqual(1);
   }

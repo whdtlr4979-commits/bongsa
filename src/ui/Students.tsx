@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
 import { summarize, pendingCount, type StudentSummary } from '../domain/aggregate';
 import { splitId } from '../domain/ids';
@@ -7,15 +7,16 @@ import { StudentDetail, Stats } from './StudentDetail';
 type Sort = 'id' | 'hours-desc' | 'hours-asc';
 export const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-export function Students({ year, certs, onOpenCert, onPending, onExport }: {
-  year: SchoolYear; certs: Certificate[]; onOpenCert: (id: string) => void; onPending: () => void;
+export function Students({ year, certs, focus = null, onOpenCert, onPending, onExport }: {
+  year: SchoolYear; focus?: string | null; certs: Certificate[]; onOpenCert: (id: string) => void; onPending: () => void;
   onExport?: (rows: StudentSummary[]) => void;
 }) {
   const [grade, setGrade] = useState('all');
   const [cls, setCls] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('id');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(focus);
+  useEffect(() => { if (focus) setOpenId(focus); }, [focus]);
 
   const all = useMemo(() => summarize(year.roster, certs), [year.roster, certs]);
   const pending = pendingCount(certs);

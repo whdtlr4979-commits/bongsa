@@ -39,6 +39,8 @@ export interface Certificate {
   uncertain?: (keyof CertHeader)[];
   /** 명렬표에 없어 저장하지 않은 학생 수(이름·학번은 저장하지 않는다). */
   excludedCount?: number;
+  /** 저장할 때마다 1씩 오르는 판. 함께 쓰기에서 동시 고치기를 알아챈다. */
+  version?: number;
   createdAt: string;
   updatedAt: string;
 }

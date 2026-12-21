@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
-import * as db from '../store/db';
+import { getStore } from '../store/current';
 import { YearSetup } from './YearSetup';
 import { Settings } from './Settings';
 import { Upload } from './Upload';
@@ -39,10 +39,10 @@ export function App() {
   };
 
   async function refresh() {
-    const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
+    const ys = (await getStore().listYears()).sort((a, b) => b.year - a.year);
     setYears(ys);
     const current = ys.find((y) => y.year === yearNo) ?? ys[0];
-    if (current) setCerts(await db.listCerts(current.year));
+    if (current) setCerts(await getStore().listCerts(current.year));
   }
   useEffect(() => { refresh(); }, [yearNo]);
 
@@ -50,7 +50,7 @@ export function App() {
   const year = years.find((y) => y.year === yearNo) ?? years[0];
 
   async function createYear(y: number) {
-    await db.saveYear({ year: y, roster: null, lastChangeAt: null, lastBackupAt: null });
+    await getStore().saveYear({ year: y, roster: null, lastChangeAt: null, lastBackupAt: null });
     localStorage.setItem(YEAR_KEY, String(y));
     setAddingYear(false);
     setYearNo(y);
@@ -61,9 +61,9 @@ export function App() {
     localStorage.setItem(YEAR_KEY, String(y));
     setAddingYear(false); setReviewId(null); setTab('students');
     setYearNo(y);
-    const ys = (await db.listYears()).sort((a, b) => b.year - a.year);
+    const ys = (await getStore().listYears()).sort((a, b) => b.year - a.year);
     setYears(ys);
-    setCerts(await db.listCerts(y));
+    setCerts(await getStore().listCerts(y));
   }
   if (!year || addingYear) {
     return <YearSetup existing={years.map((y) => y.year)} onCreate={createYear} onImported={imported} onCancel={year ? () => setAddingYear(false) : undefined} />;

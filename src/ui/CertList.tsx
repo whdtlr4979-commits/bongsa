@@ -1,5 +1,5 @@
 import type { Certificate } from '../model/types';
-import * as db from '../store/db';
+import { getStore } from '../store/current';
 
 export const periodText = (c: Certificate) => {
   const { startDate: s, endDate: e } = c.header;
@@ -11,7 +11,7 @@ export function CertList({ certs, onOpen, onChange, onManual }: { certs: Certifi
   const sorted = [...certs].sort((a, b) => (a.header.startDate ?? '').localeCompare(b.header.startDate ?? '') || a.createdAt.localeCompare(b.createdAt));
   async function remove(c: Certificate) {
     if (!confirm(`"${c.header.content || c.fileName}" 확인서를 지울까요? 이 확인서의 봉사시간이 학생 합계에서 빠집니다.`)) return;
-    await db.deleteCert(c.id);
+    await getStore().deleteCert(c);
     onChange();
   }
   return (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Box } from '../model/types';
-import * as db from '../store/db';
+import { getStore } from '../store/current';
 
 type Zoom = 'fit' | 1 | 2;
 
@@ -14,7 +14,7 @@ export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: stri
   useEffect(() => {
     let url = '';
     setError(false);
-    db.getPage(pageIds[page]).then((p) => { url = URL.createObjectURL(p.blob); setImg({ url, width: p.width, height: p.height }); }).catch(() => setError(true));
+    getStore().getPage(pageIds[page]).then((p) => { url = URL.createObjectURL(p.blob); setImg({ url, width: p.width, height: p.height }); }).catch(() => setError(true));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [pageIds[page]]);
 

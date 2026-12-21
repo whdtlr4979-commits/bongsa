@@ -4,7 +4,7 @@ import { emptyHeader } from '../model/types';
 import { flagRows } from '../extract/participants';
 import { parseHours } from '../domain/hours';
 import { splitId } from '../domain/ids';
-import * as db from '../store/db';
+import { getStore, newId } from '../store/current';
 import { PageViewer } from './PageViewer';
 
 const STATUS: Record<Participant['flag'], string> = { ok: '정상', 'unknown-id': '명렬표에 없음', 'no-hours': '시간 없음', duplicate: '중복' };
@@ -36,10 +36,10 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
     setCert(null); setPage(0); setSelected(null); setChecked(new Set()); onDirty(false);
     if (certId === 'new-manual') {
       const now = new Date().toISOString();
-      setCert({ id: db.newId(), year: year.year, fileName: '직접 입력', pageIds: [], header: emptyHeader(), participants: [], status: 'review', manual: true, uncertain: [], createdAt: now, updatedAt: now });
+      setCert({ id: newId(), year: year.year, fileName: '직접 입력', pageIds: [], header: emptyHeader(), participants: [], status: 'review', manual: true, uncertain: [], createdAt: now, updatedAt: now });
       return;
     }
-    db.getCert(certId).then((c) => (c ? setCert({ ...c, participants: flagRows(c.participants, known) }) : setMissing(true)));
+    getStore().getCert(certId).then((c) => (c ? setCert({ ...c, participants: flagRows(c.participants, known) }) : setMissing(true)));
   }, [certId]);
 
   if (missing) return <section class="panel"><p>확인서를 찾을 수 없습니다.</p><button onClick={() => onDone(null)}>목록으로</button></section>;
@@ -90,10 +90,10 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
       if (msg && !confirm(msg)) return;
     }
     setSaving(true);
-    await db.saveCert({ ...cert!, participants: keep, excludedCount: (cert!.excludedCount ?? 0) + dropped, status, updatedAt: new Date().toISOString() });
+    setCert(await getStore().saveCert({ ...cert!, participants: keep, excludedCount: (cert!.excludedCount ?? 0) + dropped, status, updatedAt: new Date().toISOString() }));
     onDirty(false);
     // 직접 입력한 확인서는 저장 뒤 목록으로 돌아간다. 다음 검토로 넘어가는 것은 스캔본 검토 흐름에서만.
-    const next = cert!.manual ? undefined : (await db.listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
+    const next = cert!.manual ? undefined : (await getStore().listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
     setSaving(false);
     onDone(next?.id ?? null);
@@ -105,14 +105,13 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
     const moved = rows.filter((r) => r.box && r.box.page >= page).map((r) => ({ ...r, box: { ...r.box!, page: r.box!.page - page } }));
     const kept = rows.filter((r) => !(r.box && r.box.page >= page));
     const fresh: Certificate = {
-      id: db.newId(), year: cert!.year, fileName: `${cert!.fileName} (${page + 1}쪽부터)`, pageIds: cert!.pageIds.slice(page),
+      id: newId(), year: cert!.year, fileName: `${cert!.fileName} (${page + 1}쪽부터)`, pageIds: cert!.pageIds.slice(page),
       header: emptyHeader(), participants: flagRows(moved, known), status: 'review', manual: false,
       uncertain: ['category', 'area', 'startDate', 'org', 'place', 'content', 'confirmDate', 'declaredTotal'], createdAt: now, updatedAt: now,
     };
     const updated = { ...cert!, pageIds: cert!.pageIds.slice(0, page), participants: flagRows(kept, known), updatedAt: now };
-    await db.saveCert(fresh);
-    await db.saveCert(updated);
-    setCert(updated); setPage(0); setSelected(null); onDirty(false);
+    await getStore().saveCert(fresh);
+    setCert(await getStore().saveCert(updated)); setPage(0); setSelected(null); onDirty(false);
   }
 
   const field = (key: keyof CertHeader, label: string, input: preact.JSX.Element) => (

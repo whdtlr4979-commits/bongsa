@@ -1,7 +1,6 @@
 import { openDB, deleteDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Certificate, SchoolYear } from '../model/types';
-
-interface PageRecord { id: string; blob: Blob; width: number; height: number }
+import type { PageRecord, Store } from './types';
 interface Schema extends DBSchema {
   years: { key: number; value: SchoolYear };
   certs: { key: string; value: Certificate; indexes: { year: number } };
@@ -69,6 +68,23 @@ export async function replaceYear(y: SchoolYear, certs: Certificate[], pages: Pa
     tx.objectStore('years').put(y), ...certs.map((c) => cs.put(c)), ...pages.map((p) => ps.put(p)), tx.done,
   ]);
 }
+
+/** 이 컴퓨터(IndexedDB) 저장소. 혼자 쓰므로 판 충돌은 확인하지 않고 판만 올린다. */
+export const localStore: Store = {
+  kind: 'local',
+  listYears, getYear, saveYear, listCerts, getCert, savePage, getPage,
+  async saveCert(c) {
+    const saved = { ...c, version: (c.version ?? 0) + 1 };
+    await saveCert(saved);
+    return saved;
+  },
+  async deleteCert(c) { await deleteCert(c.id); },
+  async replaceYear(y, certs, pages, onProgress) {
+    await replaceYear(y, certs, pages);
+    const total = 1 + certs.length + pages.length;
+    onProgress?.(total, total);
+  },
+};
 
 /** 시험 전용: DB를 지우고 새로 연다. */
 export async function _resetForTests(): Promise<void> {

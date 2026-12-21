@@ -102,7 +102,7 @@ test('활동별 보기: 원본 보기를 누르면 오른쪽에 원문이 열리
   expect(blocked).toEqual([]);
 });
 
-test('원문 쪽을 받아 오는 동안 종이 모양 실루엣을 보여 준다(함께 쓰기)', async ({ page, browser }) => {
+test('원문 쪽을 받아 오는 동안 둥근 사각형 실루엣을 보여 준다(함께 쓰기)', async ({ page, browser }) => {
   const roster = fakeStudents(1, 3, 10, 2);
   const gas = newFakeGas('abc123');
   gas.handle({ code: 'abc123', action: 'saveYear', args: { year: 2026, roster: { students: roster.map(({ id, name }) => ({ id, name })), sourceFile: 'r.xlsx', importedAt: '2026-03-02T00:00:00.000Z' }, lastChangeAt: null, lastBackupAt: null } });
@@ -127,6 +127,9 @@ test('원문 쪽을 받아 오는 동안 종이 모양 실루엣을 보여 준�
   const viewer = page.getByRole('region', { name: '3반 확인서 원문' });
   const skeleton = viewer.getByRole('status', { name: '원문 1쪽을 불러오는 중' });
   await expect(skeleton).toBeVisible();
+  // 실루엣은 안에 아무것도 없는 둥근 모서리 직사각형 하나다.
+  await expect(skeleton.locator('*')).toHaveCount(0);
+  expect(parseFloat(await skeleton.evaluate((el) => getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(0);
   await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toHaveCount(0);
   release();
   await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toBeVisible();

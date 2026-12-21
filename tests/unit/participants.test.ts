@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractParticipants, flagRows } from '../../src/extract/participants';
+import { extractParticipants, flagRows, keepRosterClasses } from '../../src/extract/participants';
 import type { OcrWord } from '../../src/ocr/engine';
 
 /** 높이 20, 너비 = 글자수×12 인 단어 상자 */
@@ -98,5 +98,23 @@ describe('flagRows', () => {
   });
   it('시간이 없는 행이 명렬표에 없으면 unknown-id 우선', () => {
     expect(flagRows([{ studentId: '99999', hours: null, flag: 'ok', suggestions: [] }], new Set())[0].flag).toBe('unknown-id');
+  });
+});
+
+describe('keepRosterClasses', () => {
+  const known = new Set(['10301', '10302', '10303']);
+  const p = (studentId: string, suggestions: string[] = []) => ({ studentId, hours: 2, flag: 'ok' as const, suggestions });
+  it('명렬표에 없는 반의 학생은 빼고 수만 센다', () => {
+    const r = keepRosterClasses(flagRows([p('10301'), p('10405'), p('20301'), p('10302')], known), known);
+    expect(r.rows.map((x) => x.studentId)).toEqual(['10301', '10302']);
+    expect(r.excluded).toBe(2);
+  });
+  it('명렬표 반의 모르는 학번(잘못 읽었을 수 있음)과 후보가 있는 빈 학번은 검토하도록 남긴다', () => {
+    const r = keepRosterClasses([p('10399'), p('', ['10301']), p('')], known);
+    expect(r.rows.map((x) => [x.studentId, x.suggestions])).toEqual([['10399', []], ['', ['10301']]]);
+    expect(r.excluded).toBe(1);
+  });
+  it('명렬표가 비어 있으면 그대로', () => {
+    expect(keepRosterClasses([p('10405')], new Set())).toEqual({ rows: [p('10405')], excluded: 0 });
   });
 });

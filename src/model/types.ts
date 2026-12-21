@@ -37,6 +37,8 @@ export interface Certificate {
   manual: boolean;
   /** OCR이 확신하지 못한 윗부분 항목(검토 화면에서 노랗게 표시). 고치면 빠진다. */
   uncertain?: (keyof CertHeader)[];
+  /** 명렬표에 없어 저장하지 않은 학생 수(이름·학번은 저장하지 않는다). */
+  excludedCount?: number;
   createdAt: string;
   updatedAt: string;
 }

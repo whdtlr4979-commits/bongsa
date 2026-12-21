@@ -1,9 +1,8 @@
 import type { Certificate, CertHeader, Roster, StudentId } from '../model/types';
 
-export interface StudentSummary { id: StudentId; name: string; inRoster: boolean; count: number; hours: number; hoursIn: number; hoursOut: number }
+export interface StudentSummary { id: StudentId; name: string; count: number; hours: number; hoursIn: number; hoursOut: number }
 export interface Activity { certId: string; header: CertHeader; hours: number }
 
-export const NOT_IN_ROSTER = '(명렬표에 없음)';
 
 /** 확인서 하나에서 학생별 시간(같은 학번이 여러 번이면 큰 값 하나). 학번이 빈 행은 뺀다. */
 function hoursByStudent(c: Certificate): Map<StudentId, number> {
@@ -20,11 +19,12 @@ const done = (certs: Certificate[]) => certs.filter((c) => c.status === 'done');
 
 export function summarize(roster: Roster | null, certs: Certificate[]): StudentSummary[] {
   const out = new Map<StudentId, StudentSummary>();
-  for (const s of roster?.students ?? []) out.set(s.id, { id: s.id, name: s.name, inRoster: true, count: 0, hours: 0, hoursIn: 0, hoursOut: 0 });
+  // 명렬표 학생만 보인다. 명렬표에 없는 학번은 세지 않는다.
+  for (const s of roster?.students ?? []) out.set(s.id, { id: s.id, name: s.name, count: 0, hours: 0, hoursIn: 0, hoursOut: 0 });
   for (const c of done(certs)) {
     for (const [id, h] of hoursByStudent(c)) {
-      let s = out.get(id);
-      if (!s) { s = { id, name: NOT_IN_ROSTER, inRoster: false, count: 0, hours: 0, hoursIn: 0, hoursOut: 0 }; out.set(id, s); }
+      const s = out.get(id);
+      if (!s) continue;
       s.count += 1;
       s.hours += h;
       if (c.header.category === '교육과정내') s.hoursIn += h;

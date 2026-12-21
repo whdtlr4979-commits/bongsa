@@ -18,9 +18,10 @@ describe('summarize', () => {
   it('한 확인서에 같은 학번이 두 번이면 큰 시간으로 한 번만', () => {
     expect(summarize(roster, [cert({ rows: [['10101', 2], ['10101', 4]] })])[0]).toMatchObject({ hours: 4, count: 1 });
   });
-  it('명렬표에 없는 학번도 표시한다', () => {
-    const s = summarize(roster, [cert({ rows: [['30101', 2]] })]);
-    expect(s.find((x) => x.id === '30101')).toEqual({ id: '30101', name: '(명렬표에 없음)', inRoster: false, count: 1, hours: 2, hoursIn: 2, hoursOut: 0 });
+  it('명렬표에 없는 학번은 보이지 않는다(저장하지 않는 정보)', () => {
+    const s = summarize(roster, [cert({ rows: [['30101', 2], ['10101', 1]] })]);
+    expect(s.map((x) => x.id)).toEqual(['10101', '10102']);
+    expect(s[0]).toMatchObject({ count: 1, hours: 1 });
   });
   it('활동 없는 명렬표 학생도 0으로, 학번순', () => {
     const s = summarize(roster, []);
@@ -30,8 +31,8 @@ describe('summarize', () => {
     expect(summarize(roster, [cert({ rows: [['10101', null], ['', 2]] })])[0]).toMatchObject({ count: 1, hours: 0 });
     expect(summarize(roster, [cert({ rows: [['', 2]] })]).length).toBe(2);
   });
-  it('명렬표 없이도 동작', () => {
-    expect(summarize(null, [cert({ rows: [['10101', 2]] })])).toEqual([{ id: '10101', name: '(명렬표에 없음)', inRoster: false, count: 1, hours: 2, hoursIn: 2, hoursOut: 0 }]);
+  it('명렬표가 없으면 빈 목록', () => {
+    expect(summarize(null, [cert({ rows: [['10101', 2]] })])).toEqual([]);
   });
 });
 

@@ -96,3 +96,24 @@ test('저장하지 않고 다른 탭으로 가면 묻고, 취소하면 고친 �
   await openFirstCert(page);
   await expect(rows(page).first().getByLabel('1행 학번')).not.toHaveValue('19999');
 });
+
+test('명렬표에 없는 반 학생은 올릴 때 빼고, 남은 모르는 학번은 저장할 때 빼고 알린다', async ({ page, browser }) => {
+  await setupYear(page, c3); // 우리 반(1-3)만
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, [...c3, ...c2]) }]);
+  await expect(page.getByRole('row').filter({ hasText: 'a.pdf' })).toContainText('학생 12명');
+  await openFirstCert(page);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(page.getByRole('status')).toContainText('명렬표에 없는 학생 20명은 저장하지 않음');
+
+  // 모르는 학번 한 줄을 남긴 채 저장
+  await rows(page).first().getByLabel('1행 학번').fill('10399');
+  const asked: string[] = [];
+  page.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+  await page.getByRole('button', { name: '확인 완료' }).click();
+  await expect(page.getByRole('heading', { name: '확인서 목록' })).toBeVisible();
+  expect(asked.join('\n')).toContain('명렬표에 없는 학생 1명은 저장하지 않습니다');
+  await expect(page.getByRole('row').filter({ hasText: '확인 완료' })).toContainText('11');
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+  await expect(page.getByRole('table', { name: '학생별 봉사시간' }).locator('tbody tr')).toHaveCount(12);
+  await expect(page.getByText('10399')).toHaveCount(0);
+});

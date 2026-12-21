@@ -65,6 +65,7 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
   const orange = rows.filter((r) => r.flag === 'duplicate').length;
   const issues = red + yellowRows + orange + uncertain.size;
   const listed = rows.filter((r) => r.studentId).length;
+  const excluded = cert.excludedCount ?? 0;
   const fillValue = commonHours(rows);
   const hasEmptyHours = rows.some((r) => r.hours === null);
 
@@ -78,9 +79,18 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
   }
 
   async function save(status: Certificate['status']) {
-    if (status === 'done' && issues > 0 && !confirm(`확인이 필요한 칸이 ${issues}개 있습니다. 그래도 완료할까요?`)) return;
+    // 확인 완료할 때 명렬표에 없는 학생 행은 저장하지 않는다(수만 남긴다).
+    const keep = status === 'done' ? rows.filter((r) => known.has(r.studentId.trim())) : rows;
+    const dropped = rows.length - keep.length;
+    if (status === 'done') {
+      const others = issues - red;
+      const msg = dropped > 0
+        ? `명렬표에 없는 학생 ${dropped}명은 저장하지 않습니다.${others > 0 ? `\n확인이 필요한 칸도 ${others}개 있습니다.` : ''}\n그래도 완료할까요?`
+        : issues > 0 ? `확인이 필요한 칸이 ${issues}개 있습니다. 그래도 완료할까요?` : null;
+      if (msg && !confirm(msg)) return;
+    }
     setSaving(true);
-    await db.saveCert({ ...cert!, status, updatedAt: new Date().toISOString() });
+    await db.saveCert({ ...cert!, participants: keep, excludedCount: (cert!.excludedCount ?? 0) + dropped, status, updatedAt: new Date().toISOString() });
     onDirty(false);
     // 직접 입력한 확인서는 저장 뒤 목록으로 돌아간다. 다음 검토로 넘어가는 것은 스캔본 검토 흐름에서만.
     const next = cert!.manual ? undefined : (await db.listCerts(cert!.year)).filter((c) => c.status === 'review' && c.id !== cert!.id)
@@ -156,9 +166,10 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
         </div>
 
         <div class="tally" role="status">
-          <span class={h.declaredTotal !== null && h.declaredTotal !== listed ? 'mismatch' : ''}>
+          <span class={h.declaredTotal !== null && h.declaredTotal !== listed + excluded ? 'mismatch' : ''}>
             총 {h.declaredTotal ?? '?'}명 기재 / 명단 {listed}명
           </span>
+          {excluded > 0 && <span class="muted">(명렬표에 없는 학생 {excluded}명은 저장하지 않음)</span>}
           {red > 0 && <span class="chip red">명렬표에 없음 {red}</span>}
           {yellowRows + uncertain.size > 0 && <span class="chip yellow">확인 필요 {yellowRows + uncertain.size}</span>}
           {orange > 0 && <span class="chip orange">중복 {orange}</span>}

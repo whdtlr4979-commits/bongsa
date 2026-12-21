@@ -69,7 +69,7 @@ export function Students({ year, certs, onOpenCert, onPending, onExport }: {
                 {shown.map((s) => (
                   <tr class={s.hours === 0 ? 'zero' : ''} tabIndex={0} onClick={() => setOpenId(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(s.id); }}>
                     <td class="num-left">{s.id}</td>
-                    <td>{s.inRoster ? s.name : <span class="error">{s.name}</span>}</td>
+                    <td>{s.name}</td>
                     <td class="num">{s.count}</td>
                     <td class="num strong">{fmt(s.hours)}</td>
                     <td class="bar-col"><span class="bar" style={{ width: `${(s.hours / max) * 100}%` }} /></td>

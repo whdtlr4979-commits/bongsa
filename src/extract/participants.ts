@@ -147,6 +147,21 @@ export function extractParticipants(pages: PageWords[], known: Set<StudentId>): 
   return flagRows(rows, known);
 }
 
+/**
+ * 명렬표에 없는 반의 학생 행을 빼고 그 수만 돌려준다(명렬표 밖 학생 정보는 저장하지 않는다).
+ * 명렬표 반인데 모르는 학번(잘못 읽었을 수 있음)과, 명렬표 후보가 있는 빈 학번은 검토하도록 남긴다.
+ */
+export function keepRosterClasses(rows: Participant[], known: Set<StudentId>): { rows: Participant[]; excluded: number } {
+  if (known.size === 0) return { rows, excluded: 0 };
+  const classes = new Set([...known].map((id) => id.slice(0, 3)));
+  const kept = rows.filter((r) => {
+    const id = r.studentId.trim();
+    if (id === '') return r.suggestions.length > 0;
+    return known.has(id) || classes.has(id.slice(0, 3));
+  });
+  return { rows: kept, excluded: rows.length - kept.length };
+}
+
 /** 행 상태(flag)와 후보를 다시 계산한다. 검토 화면에서 고칠 때마다 쓴다. */
 export function flagRows(rows: Participant[], known: Set<StudentId>): Participant[] {
   const seen = new Set<string>();

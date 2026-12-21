@@ -3,7 +3,7 @@ import { isValidIdShape } from '../domain/ids';
 import type { Ocr, OcrResult, OcrWord } from '../ocr/engine';
 import { renderPdf, toViewJpeg } from '../pdf/render';
 import { parseHeader } from './header';
-import { extractParticipants, flagRows } from './participants';
+import { extractParticipants, flagRows, keepRosterClasses } from './participants';
 
 export type Progress = { page: number; pages: number; stage: 'render' | 'ocr' };
 export type Draft = Omit<Certificate, 'id' | 'pageIds' | 'createdAt' | 'updatedAt'>;
@@ -146,9 +146,11 @@ export async function processPdf(
   const hoursById = new Map<string, number>();
   for (const ps of tried) for (const p of ps) if (p.hours !== null && p.studentId && !hoursById.has(p.studentId)) hoursById.set(p.studentId, p.hours);
   best = flagRows(best.map((p) => (p.hours === null && hoursById.has(p.studentId) ? { ...p, hours: hoursById.get(p.studentId)! } : p)), known);
+  // 명렬표에 없는 반 학생은 저장하지 않는다(수만 남긴다).
+  const { rows: kept, excluded } = keepRosterClasses(best, known);
 
   return {
-    draft: { year, fileName: file.name, header, participants: best, status: 'review', manual: false },
+    draft: { year, fileName: file.name, header, participants: kept, status: 'review', manual: false, excludedCount: excluded },
     pageImages,
     uncertain,
   };

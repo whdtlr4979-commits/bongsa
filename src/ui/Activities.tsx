@@ -13,34 +13,57 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
   // 명렬표 학생이 한 명도 없는 활동(0명)은 목록에 두지 않는다
   const groups = useMemo(() => groupActivities(certs, year.roster).filter((g) => g.classes.length > 0), [certs, year.roster]);
   const [query, setQuery] = useState('');
+  const [grade, setGrade] = useState('all');
+  const [cls, setCls] = useState('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const all = groups.flatMap((g) => g.classes);
+  const grades = [...new Set(all.map((c) => c.grade))].sort((a, b) => a - b);
+  const classes = [...new Set(all.filter((c) => grade === 'all' || c.grade === Number(grade)).map((c) => c.cls))].sort((a, b) => a - b);
+  // 고른 학년·반에 맞는 반 카드만
+  const fits = (c: ClassGroup) => (grade === 'all' || c.grade === Number(grade)) && (cls === 'all' || c.cls === Number(cls));
   const q = query.replace(/\s+/g, '');
-  const shown = groups.filter((g) => !q || g.content.replace(/\s+/g, '').includes(q));
-  const open = groups.find((g) => g.key === openKey);
+  const shown = groups.filter((g) => (!q || g.content.replace(/\s+/g, '').includes(q)) && g.classes.some(fits));
+  const open = shown.find((g) => g.key === openKey);
+  const chip = (label: string, on: boolean, pick: () => void) => <button type="button" class="cls" aria-pressed={on} onClick={pick}>{label}</button>;
 
   return (
     <div class="split">
       <aside class="side" aria-label="활동 목록">
         <div class="side-sec">
+          {grades.length > 1 && <>
+            <p class="side-title">학년</p>
+            <div class="classes">
+              {chip('전체', grade === 'all', () => { setGrade('all'); setCls('all'); })}
+              {grades.map((g) => chip(`${g}학년`, grade === String(g), () => { setGrade(String(g)); setCls('all'); }))}
+            </div>
+          </>}
+          <p class="side-title">반</p>
+          <div class="classes">
+            {chip('전체', cls === 'all', () => setCls('all'))}
+            {classes.map((c) => chip(`${c}반`, cls === String(c), () => setCls(String(c))))}
+          </div>
           <div class="search">
             <input type="search" aria-label="활동 검색" placeholder="활동 내용" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
           </div>
         </div>
         <div class="list-head"><b>활동</b><span class="tnum">{shown.length}개</span></div>
         <div class="list">
-          {shown.length === 0 && <p class="list-empty">{groups.length === 0 ? '확인서를 올리면 활동이 보입니다.' : '찾는 활동이 없습니다.'}</p>}
-          {shown.map((g) => (
-            <button type="button" class="stu" aria-current={g.key === openKey} onClick={() => { setOpenKey(g.key); setPicked(null); }}>
-              <span class="no">{g.startDate ? g.startDate.slice(5) : '날짜 없음'}</span>
-              <span class="nm">{g.content}</span>
-              {g.pending ? <span class="badge todo">검토 중</span> : <span class="ct">{g.count}명</span>}
-            </button>
-          ))}
+          {shown.length === 0 && <p class="list-empty">{groups.length === 0 ? '확인서를 올리면 활동이 보입니다.' : '고른 반이나 검색어에 맞는 활동이 없습니다.'}</p>}
+          {shown.map((g) => {
+            const mine = g.classes.filter(fits);
+            const count = cls === 'all' && grade === 'all' ? g.count : mine.reduce((n, c) => n + c.count, 0);
+            return (
+              <button type="button" class="stu" aria-current={g.key === openKey} onClick={() => setOpenKey(g.key)}>
+                <span class="no">{g.startDate ? g.startDate.slice(5) : '날짜 없음'}</span>
+                <span class="nm">{g.content}</span>
+                {mine.some((c) => c.pending) ? <span class="badge todo">검토 중</span> : <span class="ct">{count}명</span>}
+              </button>
+            );
+          })}
         </div>
       </aside>
       <div class="split-main">
-        {open ? <ActivityDetail g={open} picked={picked} onPick={setPicked} onOpenCert={onOpenCert} onOpenStudent={onOpenStudent} /> : (
+        {open ? <ActivityDetail g={open} cards={open.classes.filter(fits)} onOpenCert={onOpenCert} onOpenStudent={onOpenStudent} /> : (
           <>
             <div class="head"><div class="head-txt"><p class="sub">{year.year}학년도</p><h1>활동별 보기</h1></div></div>
             <Stats items={[['활동', String(groups.length), '개'], ['확인서', String(groups.reduce((n, g) => n + g.certIds.length, 0)), '장'], ['검토 중 활동', String(groups.filter((g) => g.pending).length), '개'], ['총 인정시간', fmt(groups.reduce((n, g) => n + g.hours, 0)), '시간']]} />
@@ -52,13 +75,9 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
   );
 }
 
-const classKey = (c: ClassGroup) => `${c.grade}-${c.cls}`;
-
-function ActivityDetail({ g, picked, onPick, onOpenCert, onOpenStudent }: {
-  g: ActivityGroup; picked: string | null; onPick: (key: string) => void; onOpenCert: (id: string) => void; onOpenStudent: (id: string) => void;
+function ActivityDetail({ g, cards, onOpenCert, onOpenStudent }: {
+  g: ActivityGroup; cards: ClassGroup[]; onOpenCert: (id: string) => void; onOpenStudent: (id: string) => void;
 }) {
-  // 고른 반이 없으면 첫 반
-  const current = g.classes.find((c) => classKey(c) === picked) ?? g.classes[0];
   return (
     <>
       <div class="head">
@@ -69,14 +88,7 @@ function ActivityDetail({ g, picked, onPick, onOpenCert, onOpenStudent }: {
       </div>
       {g.pending && <div class="stale" role="status"><span>검토 중인 확인서가 있습니다. 검토 중인 학생은 인원·시간 합계에 들어가지 않습니다.</span></div>}
       <Stats items={[['참여 인원', String(g.count), '명'], ['총 인정시간', fmt(g.hours), '시간'], ['반', String(g.classes.length), '개'], ['확인서', String(g.certIds.length), '장']]} />
-      <div class="class-picks" role="group" aria-label="반 고르기">
-        {g.classes.map((c) => (
-          <button type="button" class="cls" aria-pressed={c === current} onClick={() => onPick(classKey(c))}>
-            {c.grade}학년 {c.cls}반<small>{c.pending && c.count === 0 ? '검토 중' : `${c.count}명`}</small>
-          </button>
-        ))}
-      </div>
-      {[current].map((c) => {
+      {cards.map((c) => {
         const id = `cls-${g.key}-${c.grade}-${c.cls}`.replace(/[^\w-]/g, '_');
         return (
           <section class="panel" aria-labelledby={id}>

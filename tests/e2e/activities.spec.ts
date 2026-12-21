@@ -27,17 +27,27 @@ test('활동별 보기: 반마다 낸 확인서를 한 활동으로 묶어 반�
   await expect(stat('반')).toHaveText('2개');
   await expect(stat('확인서')).toHaveText('2장');
 
-  // 학생이 있는 반이 단추로 나오고, 처음엔 첫 반을 보여 준다
-  const picks = page.getByRole('group', { name: '반 고르기' }).getByRole('button');
-  await expect(picks).toHaveText(['1학년 1반2명', '1학년 3반1명']);
-  await expect(picks.first()).toHaveAttribute('aria-pressed', 'true');
+  // 전체: 반 카드가 모두 나온다
   const c1 = page.getByRole('region', { name: '1학년 1반' });
+  const c3 = page.getByRole('region', { name: '1학년 3반' });
   await expect(c1.locator('tbody tr')).toHaveCount(2);
   await expect(c1).toContainText('2명 · 4시간');
-  await expect(page.getByRole('region', { name: '1학년 3반' })).toHaveCount(0);
-  await picks.filter({ hasText: '1학년 3반' }).click();
-  await expect(page.getByRole('region', { name: '1학년 3반' }).locator('tbody tr')).toHaveCount(1);
+  await expect(c3.locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: '반 고르기' })).toHaveCount(0); // 활동 안 반 단추는 없다
+
+  // 왼쪽에서 3반을 고르면 3반 학생이 있는 활동만, 오른쪽엔 3반 카드만
+  await side.getByRole('button', { name: '3반' }).click();
+  await expect(side.getByRole('button', { name: '3반' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toContainText('환경 정화');
+  await expect(items.first()).toContainText('1명');
+  await expect(c3.locator('tbody tr')).toHaveCount(1);
   await expect(c1).toHaveCount(0);
+  await side.getByRole('button', { name: '1반' }).click();
+  await expect(items).toHaveCount(2);
+  await expect(c1.locator('tbody tr')).toHaveCount(2);
+  await expect(c3).toHaveCount(0);
+  await side.getByRole('button', { name: '전체' }).click();
 
   await side.getByLabel('활동 검색').fill('캠페');
   await expect(items).toHaveCount(1);

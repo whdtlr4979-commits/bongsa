@@ -227,23 +227,25 @@ tr.zero .bar { display: none; }
 .meta b { color: var(--text-2); font-weight: 600; }
 .meta .push { margin-left: auto; }
 
-/* 활동별 보기: 왼쪽 반 명단 + 오른쪽 확인서 내용 */
+/* 활동별 보기: 왼쪽 반 명단 + (원본 보기를 누르면) 오른쪽 원문 */
 .split-main.wide { max-width: 1400px; }
+.stats.info { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr); }
+.stats.info dd { font-size: var(--fs-body); font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
 .act-body { display: grid; gap: var(--s5); align-items: start; }
+.act-viewer { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; height: 70vh; order: -1; }
+.act-viewer-head { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.act-viewer-head h2 { margin: 0; font-size: var(--fs-body); }
+.act-viewer-head .spacer { flex: 1; }
+.act-viewer .viewer { position: static; height: auto; flex: 1; min-height: 0; border: 0; border-radius: 0; }
+.manual-note { font-size: var(--fs-xs); }
 @media (min-width: 1180px) {
-  .act-body { grid-template-columns: minmax(0, 1fr) clamp(320px, 38%, 420px); }
-  .report { position: sticky; top: calc(var(--top-h) + var(--s5)); max-height: calc(100vh - var(--top-h) - var(--s7)); overflow-y: auto; }
+  .act-body.with-viewer { grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); }
+  .act-viewer { order: 0; position: sticky; top: calc(var(--top-h) + var(--s5)); height: calc(100vh - var(--top-h) - var(--s7)); }
 }
-.report { margin: 0; }
-.cert-picks { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s4); }
-.cert-picks button[aria-pressed=true] { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary); }
-.report-fields { margin: 0 0 var(--s4); display: grid; gap: var(--s3); }
-.rf { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
-.rf dt { font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
-.rf dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); word-break: keep-all; overflow-wrap: anywhere; }
-.thumb { margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
-.thumb img { display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: zoom-in; background: #E9ECF0; }
-.thumb-note { margin: 0; font-size: var(--fs-sm); }
+@media (max-width: 900px) {
+  .stats.info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats.info .stat:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line-soft); }
+}
 
 /* 활동별 보기: 반 카드 */
 .class-title { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }

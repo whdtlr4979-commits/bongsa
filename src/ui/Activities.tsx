@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
 import { groupActivities, type ActivityGroup, type ClassGroup } from '../domain/activities';
 import { Stats } from './StudentDetail';
-import { CertReport } from './CertReport';
+import { PageViewer } from './PageViewer';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const period = (g: ActivityGroup) => (!g.startDate ? '날짜 없음' : g.endDate && g.endDate !== g.startDate ? `${g.startDate} ~ ${g.endDate}` : g.startDate);
@@ -17,7 +17,8 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
   const [grade, setGrade] = useState('all');
   const [cls, setCls] = useState('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [pickedCert, setPickedCert] = useState<string | null>(null);
+  // 오른쪽에 원문을 펼친 확인서
+  const [viewing, setViewing] = useState<string | null>(null);
   const all = groups.flatMap((g) => g.classes);
   const grades = [...new Set(all.map((c) => c.grade))].sort((a, b) => a - b);
   const classes = [...new Set(all.filter((c) => grade === 'all' || c.grade === Number(grade)).map((c) => c.cls))].sort((a, b) => a - b);
@@ -65,7 +66,7 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
         </div>
       </aside>
       <div class="split-main wide">
-        {open ? <ActivityDetail g={open} cards={open.classes.filter(fits)} certs={certs} picked={pickedCert} onPick={setPickedCert} onOpenCert={onOpenCert} onOpenStudent={onOpenStudent} /> : (
+        {open ? <ActivityDetail g={open} cards={open.classes.filter(fits)} certs={certs} viewing={viewing} onView={setViewing} onOpenCert={onOpenCert} onOpenStudent={onOpenStudent} /> : (
           <>
             <div class="head"><div class="head-txt"><p class="sub">{year.year}학년도</p><h1>활동별 보기</h1></div></div>
             <Stats items={[['활동', String(groups.length), '개'], ['확인서', String(groups.reduce((n, g) => n + g.certIds.length, 0)), '장'], ['검토 중 활동', String(groups.filter((g) => g.pending).length), '개'], ['총 인정시간', fmt(groups.reduce((n, g) => n + g.hours, 0)), '시간']]} />
@@ -77,19 +78,20 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
   );
 }
 
-function ActivityDetail({ g, cards, certs, picked, onPick, onOpenCert, onOpenStudent }: {
-  g: ActivityGroup; cards: ClassGroup[]; certs: Certificate[]; picked: string | null; onPick: (id: string) => void;
+/** 확인서들의 값(빈 값 제외)을 겹치지 않게 이어 쓴다. 없으면 '없음'. */
+const joined = (values: (string | null)[]) => [...new Set(values.map((v) => v?.trim()).filter(Boolean))].join(', ') || '없음';
+
+function ActivityDetail({ g, cards, certs, viewing, onView, onOpenCert, onOpenStudent }: {
+  g: ActivityGroup; cards: ClassGroup[]; certs: Certificate[]; viewing: string | null; onView: (id: string | null) => void;
   onOpenCert: (id: string) => void; onOpenStudent: (id: string) => void;
 }) {
   const byId = new Map(certs.map((c) => [c.id, c]));
-  const siblings = g.certIds.map((id) => byId.get(id)!).filter(Boolean);
-  // 오른쪽에 보여 줄 확인서: 고른 반들의 확인서(전체면 모두). 고른 것이 없으면 첫 장
-  const inCards = new Set(cards.flatMap((c) => c.certIds));
-  const scope = siblings.filter((c) => inCards.has(c.id));
-  const current = scope.find((c) => c.id === picked) ?? scope[0];
+  const mine = g.certIds.map((id) => byId.get(id)).filter((c): c is Certificate => !!c);
   const manyGrades = new Set(g.classes.map((c) => c.grade)).size > 1;
-  const label = (cert: Certificate) => g.classes.filter((c) => c.certIds.includes(cert.id))
+  const label = (certId: string) => g.classes.filter((c) => c.certIds.includes(certId))
     .map((c) => (manyGrades ? `${c.grade}학년 ${c.cls}반` : `${c.cls}반`)).join('·') + ' 확인서';
+  // 다른 활동의 확인서였거나 지워졌으면 원문 칸을 닫는다
+  const shown = viewing && g.certIds.includes(viewing) ? byId.get(viewing) : undefined;
   return (
     <>
       <div class="head">
@@ -99,8 +101,14 @@ function ActivityDetail({ g, cards, certs, picked, onPick, onOpenCert, onOpenStu
         </div>
       </div>
       {g.pending && <div class="stale" role="status"><span>검토 중인 확인서가 있습니다. 검토 중인 학생은 인원·시간 합계에 들어가지 않습니다.</span></div>}
-      <Stats items={[['참여 인원', String(g.count), '명'], ['총 인정시간', fmt(g.hours), '시간'], ['반', String(g.classes.length), '개'], ['확인서', String(g.certIds.length), '장']]} />
-      <div class="act-body">
+      <Stats wide items={[
+        ['시작일자', g.startDate ?? '없음', ''],
+        ['종료일자', g.endDate ?? '없음', ''],
+        ['봉사활동 영역', joined(mine.map((c) => c.header.area)), ''],
+        ['봉사활동 기관', joined(mine.map((c) => c.header.org)), ''],
+        ['봉사활동 내용', g.content, ''],
+      ]} />
+      <div class={shown ? 'act-body with-viewer' : 'act-body'}>
       <div class="act-classes">
       {cards.map((c) => {
         const id = `cls-${g.key}-${c.grade}-${c.cls}`.replace(/[^\w-]/g, '_');
@@ -113,7 +121,9 @@ function ActivityDetail({ g, cards, certs, picked, onPick, onOpenCert, onOpenStu
                 {c.pending && <span class="badge todo">검토 중</span>}
               </div>
               <div class="actions">
-                {c.certIds.map((certId, i) => <button type="button" class="compact" onClick={() => onOpenCert(certId)}>원본 보기{c.certIds.length > 1 ? ` ${i + 1}` : ''}</button>)}
+                {c.certIds.map((certId, i) => (byId.get(certId)?.pageIds.length
+                  ? <button type="button" class="compact" aria-pressed={certId === shown?.id} onClick={() => onView(certId)}>원본 보기{c.certIds.length > 1 ? ` ${i + 1}` : ''}</button>
+                  : <span class="muted manual-note">직접 입력{c.certIds.length > 1 ? ` ${i + 1}` : ''}</span>))}
               </div>
             </div>
             <table class="list class-table">
@@ -137,8 +147,26 @@ function ActivityDetail({ g, cards, certs, picked, onPick, onOpenCert, onOpenStu
         );
       })}
       </div>
-      {current && <CertReport scope={scope} current={current} siblings={siblings} label={label} onPick={onPick} onOpenCert={onOpenCert} />}
+      {shown && <OriginalViewer key={shown.id} cert={shown} title={`${label(shown.id)} 원문`} onClose={() => onView(null)} onOpenCert={onOpenCert} />}
       </div>
     </>
+  );
+}
+
+/** 오른쪽 원문: 쪽을 넘겨 보고, 고칠 일이 있으면 검토 화면으로 간다. */
+function OriginalViewer({ cert, title, onClose, onOpenCert }: { cert: Certificate; title: string; onClose: () => void; onOpenCert: (id: string) => void }) {
+  const [page, setPage] = useState(0);
+  useEffect(() => { setPage(0); }, [cert.id]);
+  return (
+    <section class="act-viewer" aria-labelledby="act-viewer-title">
+      <div class="act-viewer-head">
+        <h2 id="act-viewer-title">{title}</h2>
+        {cert.status !== 'done' && <span class="badge todo">검토 중</span>}
+        <span class="spacer" />
+        <button type="button" class="compact" onClick={() => onOpenCert(cert.id)}>검토 화면에서 열기</button>
+        <button type="button" class="compact quiet" onClick={onClose}>닫기</button>
+      </div>
+      <PageViewer pageIds={cert.pageIds} page={page} onPage={(p) => setPage(Math.max(0, Math.min(cert.pageIds.length - 1, p)))} />
+    </section>
   );
 }

@@ -27,10 +27,35 @@ test('학생별 합계·상세·검토 중 배너·정렬', async ({ page }) => 
   await page.getByLabel('이름이나 학번 검색').fill('');
 
   await row('10301').click();
-  const detail = page.getByRole('table', { name: '봉사활동 내역' });
-  await expect(detail.locator('tbody tr')).toHaveCount(2);
-  await expect(page.getByText('합계 6시간')).toBeVisible();
-  await expect(page.getByText('교육과정 내 2시간')).toBeVisible();
-  await expect(page.getByText('교육과정 외 4시간')).toBeVisible();
+  const detail = page.getByRole('list', { name: '봉사활동 내역' });
+  await expect(detail.getByRole('listitem')).toHaveCount(2);
+  const stat = (label: string) => page.locator('.stat').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
+  await expect(stat('합계')).toHaveText('6시간');
+  await expect(stat('교육과정 내')).toHaveText('2시간');
+  await expect(stat('교육과정 외')).toHaveText('4시간');
+  await expect(stat('활동')).toHaveText('2건');
   expect(blocked).toEqual([]);
+});
+
+test('왼쪽 학생 목록: 반으로 고르고 이름을 누르면 그 학생을 본다', async ({ page }) => {
+  const roster = [...fakeStudents(1, 2, 5, 1), ...fakeStudents(1, 3, 4, 2)];
+  await setupYear(page, roster);
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10302', 2]], done: true });
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+
+  const side = page.getByRole('complementary', { name: '학생 목록' });
+  const items = side.getByRole('button', { name: /^10[23]\d\d/ });
+  await expect(items).toHaveCount(9);
+  await side.getByRole('button', { name: '3반' }).click();
+  await expect(side.getByRole('button', { name: '3반' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(items).toHaveCount(4);
+  await expect(page.getByRole('table', { name: '학생별 봉사시간' }).locator('tbody tr')).toHaveCount(4); // 가운데 표도 같은 반만
+
+  await items.filter({ hasText: '10302' }).click();
+  await expect(items.filter({ hasText: '10302' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(roster.find((s) => s.id === '10302')!.name);
+  await expect(page.getByRole('list', { name: '봉사활동 내역' }).getByRole('listitem')).toContainText('환경 정화');
+
+  await page.getByRole('button', { name: '학생 목록으로' }).click();
+  await expect(page.getByRole('table', { name: '학생별 봉사시간' })).toBeVisible();
 });

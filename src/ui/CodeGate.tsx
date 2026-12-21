@@ -4,6 +4,7 @@ import { setStore } from '../store/current';
 import { CodeError, type Store } from '../store/types';
 import { forgetCode, recallCode, rememberCode, sharedLink } from '../shared/link';
 import { App } from './App';
+import { Brand, Splash } from './Brand';
 
 const TITLE = '봉사활동 모아보기 · 함께 쓰기';
 
@@ -48,24 +49,25 @@ export function CodeGate({ overlay = false, defaultPersist = false, error, onEnt
     try { await onEnter(code, persist); } catch (err) { setMessage(errorText(err)); } finally { setBusy(false); }
   }
   const form = (
-    <form class="gate panel" onSubmit={submit} aria-labelledby="gate-title">
-      <h1 id="gate-title">{TITLE}</h1>
-      {overlay && <p>접속 코드가 맞지 않아 저장하지 못했습니다. 새 접속 코드를 넣고 다시 저장해 주세요. 고친 내용은 그대로 있습니다.</p>}
+    <form class="gate-box" onSubmit={submit} aria-label={TITLE}>
+      <Brand small="함께 쓰기" />
+      <h1>{overlay ? '접속 코드를 다시 넣어 주세요' : '접속 코드로 들어가기'}</h1>
+      <p>{overlay
+        ? '접속 코드가 맞지 않아 저장하지 못했습니다. 새 접속 코드를 넣고 다시 저장해 주세요. 고친 내용은 그대로 있습니다.'
+        : '학교에서 함께 쓰는 봉사활동 기록입니다. 선생님들께 받은 접속 코드를 넣어 주세요.'}</p>
       <label class="field">접속 코드
-        <input type="password" autocomplete="current-password" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} autoFocus />
+        <input class="lg" type="password" autocomplete="current-password" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} autoFocus />
       </label>
       <label class="check"><input type="checkbox" checked={persist} onChange={(e) => setPersist((e.target as HTMLInputElement).checked)} />이 컴퓨터에서 기억하기</label>
-      <p class="muted">학교 공용 컴퓨터에서는 고르지 마세요.</p>
-      {message && <p class="error" role="alert">{message}</p>}
-      <div class="actions gate-actions">
-        <button type="submit" class="primary" disabled={busy || !code}>들어가기</button>
-        {!overlay && <a href="?solo=1" class="quiet-link">혼자 쓰기로 열기</a>}
-      </div>
+      <p class="gate-note">학교 공용 컴퓨터에서는 고르지 마세요.</p>
+      <button type="submit" class="primary lg block" disabled={busy || !code}>들어가기</button>
+      {message && <p class="gate-err" role="alert">{message}</p>}
+      {!overlay && <p class="gate-foot"><a href="?solo=1" class="quiet-link">혼자 쓰기로 열기</a></p>}
     </form>
   );
   return overlay
-    ? <div class="gate-backdrop"><div role="dialog" aria-modal="true" aria-labelledby="gate-title">{form}</div></div>
-    : <main class="gate-page">{form}</main>;
+    ? <div class="gate overlay"><div role="dialog" aria-modal="true" aria-label={TITLE}>{form}</div></div>
+    : <main class="gate">{form}</main>;
 }
 
 /** ?s=<배포ID>로 열었을 때: 접속 코드를 확인한 뒤 함께 쓰는 기록 창구로 앱을 연다. */
@@ -104,7 +106,7 @@ export function SharedRoot({ id }: { id: string }) {
     leave() { forgetCode(id); code.current = null; setOverlay(false); setPhase('gate'); },
   };
 
-  if (phase === 'checking') return <p class="loading">불러오는 중…</p>;
+  if (phase === 'checking') return <Splash />;
   if (phase === 'gate') return <CodeGate error={gateError} defaultPersist={persisted(id)} onEnter={enter} />;
   return (
     <>

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "build": "vite build && node scripts/build-ocr-src.mjs",
+    "build": "vite build && node scripts/build-ocr-src.mjs && node scripts/copy-fonts.mjs",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
     "package": "npm run build && node scripts/package-zip.mjs"
@@ -27,6 +27,7 @@
     "fflate": "^0.8.4",
     "marked": "^18.4.2",
     "pdf-lib": "^1.17.1",
+    "pretendard": "^1.3.9",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4",

@@ -12,6 +12,7 @@ import { buildWorkbook, exportFileName, download } from '../export/excel';
 import { SharedSettings } from './SharedSettings';
 import type { SharedSession } from './CodeGate';
 import { DEFAULT_DEPLOYMENT } from '../shared/link';
+import { Brand, Splash } from './Brand';
 import './styles.css';
 
 type Tab = 'students' | 'certs' | 'upload' | 'settings';
@@ -56,7 +57,7 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
   }
   useEffect(() => { refresh(); }, [yearNo]);
 
-  if (years === null) return loadError ? <p class="error loading" role="alert">{loadError}</p> : <p class="loading">불러오는 중…</p>;
+  if (years === null) return loadError ? <div class="splash"><p class="error" role="alert">{loadError}</p></div> : <Splash />;
   const year = years.find((y) => y.year === yearNo) ?? years[0];
 
   async function createYear(y: number) {
@@ -82,28 +83,29 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
   const selectYear = (y: number) => { if (!mayLeave()) return false; localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); return true; };
   const go = (t: Tab) => { if (!mayLeave()) return; setReviewId(null); setTab(t); refresh(); };
 
+  const withSide = !reviewId && tab === 'students';
   return (
     <div class="app">
       <header class="top">
-        <div class="brand">
-          <span class="title">봉사활동 모아보기</span>
-          {shared && <span class="badge shared">함께 쓰기</span>}
-          <select aria-label="학년도 선택" value={year.year} onChange={(e) => { const el = e.target as HTMLSelectElement; if (!selectYear(Number(el.value))) el.value = String(year.year); }}>
-            {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
-          </select>
-          <button class="quiet" onClick={() => { if (mayLeave()) setAddingYear(true); }}>새 학년도</button>
-          <a class="quiet guide-link" href="./사용설명서.html" target="_blank" rel="noopener">사용 설명서</a>
-          {!shared && DEFAULT_DEPLOYMENT && location.protocol !== 'file:' && <a class="quiet guide-link" href="./">함께 쓰기로 열기</a>}
-          {needsBackup(year) && <button class="backup-due" onClick={() => go('settings')} title="마지막 백업 뒤에 바뀐 기록이 있습니다">백업 필요</button>}
-        </div>
-        <nav role="tablist" aria-label="화면">
+        <Brand small={`${year.year}학년도`} />
+        <nav class="tabs" role="tablist" aria-label="화면">
           {TABS.map(([t, label]) => (
-            <button role="tab" aria-selected={!reviewId && tab === t} class={!reviewId && tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>
+            <button role="tab" class="tab" aria-selected={!reviewId && tab === t} onClick={() => go(t)}>{label}</button>
           ))}
         </nav>
+        <div class="top-right">
+          {shared && <span class="badge shared">함께 쓰기</span>}
+          {needsBackup(year) && <button class="compact warn" onClick={() => go('settings')} title="마지막 백업 뒤에 바뀐 기록이 있습니다">백업 필요</button>}
+          <select class="compact" aria-label="학년도 선택" value={year.year} onChange={(e) => { const el = e.target as HTMLSelectElement; if (!selectYear(Number(el.value))) el.value = String(year.year); }}>
+            {years.map((y) => <option value={y.year}>{y.year}학년도</option>)}
+          </select>
+          <button class="compact quiet" onClick={() => { if (mayLeave()) setAddingYear(true); }}>새 학년도</button>
+          <a class="top-link" href="./사용설명서.html" target="_blank" rel="noopener">사용 설명서</a>
+          {!shared && DEFAULT_DEPLOYMENT && location.protocol !== 'file:' && <a class="top-link" href="./">함께 쓰기로 열기</a>}
+        </div>
       </header>
-      <main>
-        {loadError && <p class="error" role="alert">{loadError}</p>}
+      <main class={withSide ? 'main flush' : 'main'}>
+        {loadError && <p class="error banner" role="alert">{loadError}</p>}
         {reviewId ? (
           <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
         ) : tab === 'students' ? (

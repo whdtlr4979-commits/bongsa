@@ -41,7 +41,7 @@ export function CertList({ certs, onOpen, onChange, onManual }: { certs: Certifi
                   <td class="nowrap">{periodText(c)}</td>
                   <td>{c.header.content || <span class="muted">{c.fileName}</span>}</td>
                   <td class="num">{c.participants.length}</td>
-                  <td>{c.status === 'done' ? <span class="badge done">확인 완료</span> : <span class="badge review">검토 중</span>}</td>
+                  <td>{c.status === 'done' ? <span class="badge done">확인 완료</span> : <span class="badge todo">검토 중</span>}</td>
                   <td class="nowrap"><button onClick={() => onOpen(c.id)}>열기</button> <button class="quiet" onClick={() => remove(c)}>삭제</button></td>
                 </tr>
               ))}

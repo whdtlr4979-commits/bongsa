@@ -227,7 +227,7 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
                   <td>
                     {names.get(r.studentId) ?? <span class="muted">{r.studentId ? '명렬표에 없음' : '학번을 입력하세요'}</span>}
                     {r.flag === 'unknown-id' && r.suggestions.map((s) => (
-                      <button class="suggest" onClick={(e) => { e.stopPropagation(); updateRow(i, { studentId: s }); }}>{s} {names.get(s)}(으)로 바꾸기</button>
+                      <button class="suggest compact" onClick={(e) => { e.stopPropagation(); updateRow(i, { studentId: s }); }}>{s} {names.get(s)}(으)로 바꾸기</button>
                     ))}
                   </td>
                   <td class="num"><input class="hours" inputMode="decimal" aria-label={`${i + 1}행 인정시간`} value={hourDrafts[i] ?? (r.hours === null ? '' : String(r.hours))}

@@ -64,7 +64,7 @@ function Connect() {
         <label class="field">새 접속 코드<input type="password" autocomplete="new-password" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} /></label>
         <p class="muted">6자 이상. 공유 링크에는 들어가지 않습니다.</p>
         <Message msg={msg} />
-        <div class="actions"><button type="submit" class="primary" disabled={busy}>공유 링크 만들기</button></div>
+        <div class="actions"><button type="submit" disabled={busy}>공유 링크 만들기</button></div>
       </form>
       {link && <CopyLink link={link} />}
     </>

@@ -187,7 +187,8 @@ test('혼자 쓰던 백업을 함께 쓰는 기록으로 불러오면 한 번 �
   await expect(studentRows(a.page).first()).toBeVisible();
   expect(asked).toEqual(['2026학년도 함께 쓰는 기록을 백업 내용으로 바꿀까요? 다른 선생님들의 기록도 모두 바뀝니다.']);
   expect((await a.page.evaluate(() => (window as unknown as { __progress: string[] }).__progress)).at(-1)).toBe('3/3');
-  expect(await studentRows(a.page).allTextContents()).toEqual(before);
+  // 불러온 뒤 목록을 새로 받는 동안 잠깐 이전 합계가 보일 수 있어, 같아질 때까지 기다린다.
+  await expect(studentRows(a.page)).toHaveText(before);
   expect(ok(gas, 'abc123', 'listCerts', 2026)).toHaveLength(2);
 });
 

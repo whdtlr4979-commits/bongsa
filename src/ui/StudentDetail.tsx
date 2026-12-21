@@ -6,9 +6,9 @@ const period = (s: string | null, e: string | null) => (!s ? '날짜 없음' : e
 const CATEGORY = { 교육과정내: '교육과정 내', 교육과정외: '교육과정 외' } as const;
 
 /** 숫자 칸 네 개짜리 요약 줄 [이름, 값, 단위] */
-export function Stats({ items }: { items: [string, string, string][] }) {
+export function Stats({ items, wide = false }: { items: [string, string, string][]; wide?: boolean }) {
   return (
-    <dl class="stats">
+    <dl class={wide ? 'stats info' : 'stats'}>
       {items.map(([label, value, unit]) => (
         <div class="stat"><dt>{label}</dt><dd class="tnum">{value}<small>{unit}</small></dd></div>
       ))}

@@ -14,7 +14,7 @@ export function parseDeploymentId(input: string): string | null {
 }
 
 /** 이 학교 기록 창구의 배포 ID. 정해 두면 기본 주소로 열 때 바로 이 창구로 함께 쓴다(?solo=1이면 혼자 쓰기). */
-export const DEFAULT_DEPLOYMENT: string | null = null;
+export const DEFAULT_DEPLOYMENT: string | null = 'AKfycbxodEu-lWUB6Ow5h3f26zBGpa-ySaqk9xCFCXYiM1iorjwSvuJ1Kf_SavtSzjBJdLTOXA';
 
 /** 다른 선생님께 보낼 링크. 접속 코드는 넣지 않는다. 기본 창구면 기본 주소 그대로다. */
 export const sharedLink = (id: string, defaultId: string | null = DEFAULT_DEPLOYMENT): string => (id === defaultId ? SITE : `${SITE}?s=${id}`);

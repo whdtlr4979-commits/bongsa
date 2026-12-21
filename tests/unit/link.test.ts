@@ -26,7 +26,7 @@ describe('link', () => {
     expect(sharedLink(ID)).toBe(`https://whdtlr4979-commits.github.io/bongsa/?s=${ID}`);
     expect(deploymentFromLocation(`?s=${ID}`)).toBe(ID);
     expect(deploymentFromLocation('?s=bad')).toBeNull();
-    expect(deploymentFromLocation('')).toBeNull();
+    expect(deploymentFromLocation('', 'https:', null)).toBeNull(); // 기본 창구가 없으면 혼자 쓰기
   });
   describe('기본 창구', () => {
     it('기본 주소로 열면 기본 창구, ?s=가 있으면 그것, ?solo=1이면 혼자 쓰기', () => {

@@ -5,7 +5,7 @@ import { parseDeploymentId, sharedLink } from '../shared/link';
 import type { SharedSession } from './CodeGate';
 
 type Msg = { ok: boolean; text: string } | null;
-const MIN = 6;
+const MIN = 5;
 
 function Message({ msg }: { msg: Msg }) {
   if (!msg) return null;
@@ -46,7 +46,7 @@ function Connect() {
     setLink(null);
     const id = parseDeploymentId(address);
     if (!id) { setMsg({ ok: false, text: '웹 앱 주소가 올바르지 않습니다. https://script.google.com/…/exec 로 끝나는 주소를 붙여 넣어 주세요.' }); return; }
-    if (code.length < MIN) { setMsg({ ok: false, text: '접속 코드는 6자 이상이어야 합니다.' }); return; }
+    if (code.length < MIN) { setMsg({ ok: false, text: '접속 코드는 5자 이상이어야 합니다.' }); return; }
     setBusy(true); setMsg(null);
     try {
       await createRemoteStore(id, () => null).setCode(null, code);
@@ -62,7 +62,7 @@ function Connect() {
       <form class="stack" onSubmit={make}>
         <label class="field">웹 앱 주소<input type="text" inputMode="url" placeholder="https://script.google.com/macros/s/…/exec" value={address} onInput={(e) => setAddress((e.target as HTMLInputElement).value)} /></label>
         <label class="field">새 접속 코드<input type="password" autocomplete="new-password" value={code} onInput={(e) => setCode((e.target as HTMLInputElement).value)} /></label>
-        <p class="muted">6자 이상. 공유 링크에는 들어가지 않습니다.</p>
+        <p class="muted">5자 이상. 공유 링크에는 들어가지 않습니다.</p>
         <Message msg={msg} />
         <div class="actions"><button type="submit" disabled={busy}>공유 링크 만들기</button></div>
       </form>
@@ -78,7 +78,7 @@ function InShared({ shared }: { shared: SharedSession }) {
   const [busy, setBusy] = useState(false);
   async function change(e: Event) {
     e.preventDefault();
-    if (next.length < MIN) { setMsg({ ok: false, text: '접속 코드는 6자 이상이어야 합니다.' }); return; }
+    if (next.length < MIN) { setMsg({ ok: false, text: '접속 코드는 5자 이상이어야 합니다.' }); return; }
     setBusy(true); setMsg(null);
     try {
       await shared.changeCode(old, next);

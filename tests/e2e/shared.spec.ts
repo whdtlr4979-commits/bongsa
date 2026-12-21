@@ -46,9 +46,9 @@ test('혼자 쓰기 설정에서 공유 링크를 만들면 코드가 등록되�
   await page.getByRole('tab', { name: '설정' }).click();
   const box = page.getByRole('region', { name: '함께 쓰기' });
   await box.getByLabel('웹 앱 주소').fill(`https://script.google.com/macros/s/${FAKE_ID}/exec`);
-  await box.getByLabel('새 접속 코드').fill('abc12');
+  await box.getByLabel('새 접속 코드').fill('abc1');
   await box.getByRole('button', { name: '공유 링크 만들기' }).click();
-  await expect(box.getByRole('alert')).toHaveText('접속 코드는 6자 이상이어야 합니다.');
+  await expect(box.getByRole('alert')).toHaveText('접속 코드는 5자 이상이어야 합니다.');
   await box.getByLabel('새 접속 코드').fill('abc123');
   await box.getByRole('button', { name: '공유 링크 만들기' }).click();
   const link = box.getByTestId('shared-link');

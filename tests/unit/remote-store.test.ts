@@ -64,7 +64,7 @@ describe('remote store', () => {
     await client('abc123').setCode('abc123', 'qwe456');
     await expect(client('abc123').check()).rejects.toBeInstanceOf(CodeError);
     await client('qwe456').check();
-    await expect(client('qwe456').setCode('qwe456', 'short')).rejects.toThrow('6자');
+    await expect(client('qwe456').setCode('qwe456', 'shrt')).rejects.toThrow('5자');
   });
   it('JSON이 아닌 답(로그인 화면 등)이나 네트워크 오류는 RemoteError와 안내 문구', async () => {
     const html = createRemoteStore(ID, () => 'abc123', async () => new Response('<!DOCTYPE html><html>로그인</html>'));

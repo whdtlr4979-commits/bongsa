@@ -26,7 +26,7 @@ var HEADERS = {
 var FAIL_WINDOW_MS = 10 * 60 * 1000;
 var FAIL_LIMIT = 30;
 var WRONG_DELAY_MS = 2000;
-var MIN_CODE = 6;
+var MIN_CODE = 5;
 var CELL_LIMIT = 49000;
 
 function 설치() {
@@ -147,7 +147,7 @@ function setCode(a) {
     var denied = verifyCode(a.old);
     if (denied) return denied;
   }
-  if (typeof a['new'] !== 'string' || a['new'].length < MIN_CODE) return fail('bad', '접속 코드는 6자 이상이어야 합니다.');
+  if (typeof a['new'] !== 'string' || a['new'].length < MIN_CODE) return fail('bad', '접속 코드는 5자 이상이어야 합니다.');
   var salt = Utilities.getUuid();
   props.setProperty('CODE_SALT', salt);
   props.setProperty('CODE_HASH', digest(salt + a['new']));

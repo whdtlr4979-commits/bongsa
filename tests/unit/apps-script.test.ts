@@ -10,10 +10,11 @@ const as = (code: string) => (action: string, args?: unknown) => call({ code, ac
 beforeEach(() => { gas = loadAppsScript(); gas.설치(); });
 
 describe('접속 코드', () => {
-  it('설치 뒤 코드가 없으면 setup, 6자 미만은 bad', () => {
+  it('설치 뒤 코드가 없으면 setup, 5자 미만은 bad, 5자는 된다', () => {
     expect(call({ action: 'check' })).toMatchObject({ ok: false, error: 'setup' });
-    expect(call({ action: 'setCode', args: { new: 'abc12' } })).toMatchObject({ ok: false, error: 'bad' });
-    expect(call({ action: 'setCode', args: { new: 'abc123' } })).toEqual({ ok: true, data: null });
+    expect(call({ action: 'setCode', args: { new: 'abc1' } })).toMatchObject({ ok: false, error: 'bad', message: '접속 코드는 5자 이상이어야 합니다.' });
+    expect(call({ action: 'setCode', args: { new: 'abc12' } })).toEqual({ ok: true, data: null });
+    expect(as('abc12')('check')).toEqual({ ok: true, data: null });
   });
   it('맞는 코드만 통과하고, 원문은 어디에도 저장하지 않는다', () => {
     call({ action: 'setCode', args: { new: 'abc123' } });

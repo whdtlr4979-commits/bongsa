@@ -227,6 +227,24 @@ tr.zero .bar { display: none; }
 .meta b { color: var(--text-2); font-weight: 600; }
 .meta .push { margin-left: auto; }
 
+/* 활동별 보기: 왼쪽 반 명단 + 오른쪽 확인서 내용 */
+.split-main.wide { max-width: 1400px; }
+.act-body { display: grid; gap: var(--s5); align-items: start; }
+@media (min-width: 1180px) {
+  .act-body { grid-template-columns: minmax(0, 1fr) clamp(320px, 38%, 420px); }
+  .report { position: sticky; top: calc(var(--top-h) + var(--s5)); max-height: calc(100vh - var(--top-h) - var(--s7)); overflow-y: auto; }
+}
+.report { margin: 0; }
+.cert-picks { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s4); }
+.cert-picks button[aria-pressed=true] { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary); }
+.report-fields { margin: 0 0 var(--s4); display: grid; gap: var(--s3); }
+.rf { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
+.rf dt { font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+.rf dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); word-break: keep-all; overflow-wrap: anywhere; }
+.thumb { margin: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.thumb img { display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: zoom-in; background: #E9ECF0; }
+.thumb-note { margin: 0; font-size: var(--fs-sm); }
+
 /* 활동별 보기: 반 카드 */
 .class-title { display: flex; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
 .class-title h2 { margin: 0; }

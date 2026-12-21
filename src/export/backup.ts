@@ -1,21 +1,10 @@
 import { getStore } from '../store/current';
+import { toBase64, fromBase64 } from '../store/base64';
 import type { Certificate, SchoolYear } from '../model/types';
 
 const FORMAT = 'volunteer-hours-backup';
 interface BackupPage { id: string; width: number; height: number; jpegBase64: string }
 interface Backup { format: typeof FORMAT; version: 1; year: number; roster: SchoolYear['roster']; certs: Certificate[]; pages: BackupPage[] }
-
-function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
-  const s = atob(b64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
 
 /** 한 학년도의 명렬표·확인서·원본 이미지를 JSON 하나로 묶는다. 만든 뒤 lastBackupAt을 기록한다. */
 export async function exportBackup(year: number): Promise<Blob> {

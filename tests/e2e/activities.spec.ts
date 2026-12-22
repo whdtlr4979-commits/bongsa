@@ -149,3 +149,60 @@ test('원문 쪽을 받아 오는 동안 둥근 사각형 실루엣을 보여 �
   release();
   await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toBeVisible();
 });
+
+async function openTwoPageOriginal(page: import('@playwright/test').Page, browser: import('@playwright/test').Browser) {
+  const roster = fakeStudents(1, 3, 10, 2);
+  await setupYear(page, roster);
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, roster.slice(0, 5), { extraPages: [roster.slice(5)] }) }]);
+  await page.getByRole('tab', { name: '활동별 보기' }).click();
+  await page.getByRole('complementary', { name: '활동 목록' }).locator('button.stu').first().click();
+  await page.getByRole('region', { name: '1학년 3반' }).getByRole('button', { name: '원본 보기' }).click();
+  const viewer = page.getByRole('region', { name: '3반 확인서 원문' });
+  await expect(viewer.getByRole('img', { name: '원본 1쪽' })).toBeVisible();
+  return viewer;
+}
+
+test('원문 PDF 저장: 확인서의 모든 쪽을 PDF 한 파일로 내려받는다', async ({ page, browser }) => {
+  const blocked = await blockNetwork(page);
+  const viewer = await openTwoPageOriginal(page, browser);
+  const dl = page.waitForEvent('download');
+  await viewer.getByRole('button', { name: 'PDF 저장' }).click();
+  const file = await dl;
+  expect(file.suggestedFilename()).toBe('봉사활동확인서_2026-05-02_학교 주변 환경 정화 캠페인_3반 확인서.pdf');
+  const bytes = new Uint8Array(await (await import('node:fs/promises')).readFile(await file.path()));
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await getDocument({ data: bytes }).promise;
+  expect(doc.numPages).toBe(2);
+  await expect(viewer.getByRole('button', { name: 'PDF 저장' })).toBeEnabled();
+  expect(blocked).toEqual([]);
+});
+
+test('원문 인쇄: 모든 쪽을 인쇄용으로 펼쳐 인쇄 창을 열고, 끝나면 치운다', async ({ page, browser }) => {
+  const blocked = await blockNetwork(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { print: () => void; __print?: { count: number; loaded: boolean; title: string } };
+    w.print = () => {
+      const imgs = [...document.querySelectorAll<HTMLImageElement>('#print-root img')];
+      w.__print = { count: imgs.length, loaded: imgs.every((i) => i.complete && i.naturalWidth > 0), title: document.title };
+    };
+  });
+  const viewer = await openTwoPageOriginal(page, browser);
+  const before = await page.title();
+  await viewer.getByRole('button', { name: '인쇄' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __print?: unknown }).__print ?? null)).toEqual({
+    count: 2, loaded: true, title: '봉사활동확인서_2026-05-02_학교 주변 환경 정화 캠페인_3반 확인서',
+  });
+  // 인쇄할 때는 원문 쪽만 보이고 화면의 나머지는 숨는다
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('#print-root img')).toHaveCount(2);
+  await expect(page.locator('#print-root img').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '3반 확인서 원문' })).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(page.locator('#print-root')).toBeHidden();
+  await expect(page.getByRole('heading', { name: '3반 확인서 원문' })).toBeVisible();
+  // 인쇄 창을 닫으면 인쇄용 쪽을 치우고 제목을 되돌린다
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('#print-root')).toHaveCount(0);
+  expect(await page.title()).toBe(before);
+  expect(blocked).toEqual([]);
+});

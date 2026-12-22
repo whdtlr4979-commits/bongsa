@@ -1,3 +1,5 @@
+import { splitId, isValidIdShape } from '../domain/ids';
+
 /** 원본 쪽 그림(JPEG)을 그대로 넣어 PDF를 만든다. 바깥 라이브러리·서비스 없이 브라우저 안에서 끝난다. */
 
 export interface JpegPage { jpeg: Uint8Array; width: number; height: number }
@@ -71,4 +73,17 @@ export function originalPdfName(startDate: string | null, content: string, label
   const clean = (s: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
   const body = Array.from(clean(content) || '내용없음').slice(0, 40).join('');
   return `봉사활동확인서_${startDate ?? '날짜없음'}_${body}_${clean(label)}.pdf`;
+}
+
+/** 확인서에 든 학생들의 반으로 이름 붙이기: 「3반·4반 확인서」, 학년이 여럿이면 「1학년 3반·2학년 1반 확인서」 */
+export function certLabel(studentIds: string[]): string {
+  const keys = new Map<string, { grade: number; cls: number }>();
+  for (const id of studentIds.filter(isValidIdShape)) {
+    const { grade, cls } = splitId(id);
+    keys.set(`${grade}|${String(cls).padStart(2, '0')}`, { grade, cls });
+  }
+  const list = [...keys.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
+  if (list.length === 0) return '확인서';
+  const manyGrades = new Set(list.map((c) => c.grade)).size > 1;
+  return list.map((c) => (manyGrades ? `${c.grade}학년 ${c.cls}반` : `${c.cls}반`)).join('·') + ' 확인서';
 }

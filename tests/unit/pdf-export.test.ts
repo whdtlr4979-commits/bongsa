@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { jpegPagesToPdf, originalPdfName } from '../../src/export/pdf';
+import { jpegPagesToPdf, originalPdfName, certLabel } from '../../src/export/pdf';
 
 // PIL로 만든 작은 JPEG 두 장(세로 40×56, 가로 56×40). 학생 정보 없음.
 const J1 = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAA4ACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDmaKKK8g/RAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/9k=', 'base64'));
@@ -53,5 +53,17 @@ describe('originalPdfName', () => {
   it('날짜가 없으면 날짜 없음으로 쓰고 너무 긴 내용은 줄인다', () => {
     const name = originalPdfName(null, '가'.repeat(100), '1반 확인서');
     expect(name).toBe(`봉사활동확인서_날짜없음_${'가'.repeat(40)}_1반 확인서.pdf`);
+  });
+});
+
+describe('certLabel', () => {
+  it('한 학년이면 반만, 반 순서대로 이어 쓴다', () => {
+    expect(certLabel(['10401', '10301', '10302'])).toBe('3반·4반 확인서');
+  });
+  it('여러 학년이면 학년까지 쓴다', () => {
+    expect(certLabel(['20101', '10301'])).toBe('1학년 3반·2학년 1반 확인서');
+  });
+  it('학생이 없으면 확인서', () => {
+    expect(certLabel([])).toBe('확인서');
   });
 });

@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { setupYear, uploadPdfs } from './helpers';
+import { setupYear, uploadPdfs, manualCert, blockNetwork } from './helpers';
 import { makeSyntheticPdf, fakeStudents } from '../fixtures/make-synthetic';
 
 const c3 = fakeStudents(1, 3, 12, 2);
@@ -116,4 +116,42 @@ test('명렬표에 없는 반 학생은 올릴 때 빼고, 남은 모르는 학�
   await page.getByRole('tab', { name: '학생별 보기' }).click();
   await expect(page.getByRole('table', { name: '학생별 봉사시간' }).locator('tbody tr')).toHaveCount(12);
   await expect(page.getByText('10399')).toHaveCount(0);
+});
+
+test('검토 화면의 원본도 인쇄하고 PDF로 저장한다', async ({ page, browser }) => {
+  const blocked = await blockNetwork(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { print: () => void; __print?: { count: number; loaded: boolean; title: string } };
+    w.print = () => {
+      const imgs = [...document.querySelectorAll<HTMLImageElement>('#print-root img')];
+      w.__print = { count: imgs.length, loaded: imgs.every((i) => i.complete && i.naturalWidth > 0), title: document.title };
+    };
+  });
+  await setupYear(page, c3);
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, c3.slice(0, 5), { extraPages: [c3.slice(5)] }) }]);
+  await openFirstCert(page);
+  await expect(page.getByRole('img', { name: '원본 1쪽' })).toBeVisible();
+  const name = '봉사활동확인서_2026-05-02_학교 주변 환경 정화 캠페인_3반 확인서';
+
+  const dl = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'PDF 저장' }).click();
+  const file = await dl;
+  expect(file.suggestedFilename()).toBe(`${name}.pdf`);
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const bytes = new Uint8Array(await (await import('node:fs/promises')).readFile(await file.path()));
+  expect((await getDocument({ data: bytes }).promise).numPages).toBe(2);
+
+  await page.getByRole('button', { name: '인쇄' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __print?: unknown }).__print ?? null)).toEqual({ count: 2, loaded: true, title: name });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('#print-root')).toHaveCount(0);
+  expect(blocked).toEqual([]);
+});
+
+test('직접 입력한 확인서의 검토 화면에는 인쇄·PDF 저장이 없다', async ({ page }) => {
+  await setupYear(page, c3);
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10301', 2]], done: false });
+  await openFirstCert(page);
+  await expect(page.getByRole('button', { name: 'PDF 저장' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '인쇄' })).toHaveCount(0);
 });

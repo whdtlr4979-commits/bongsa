@@ -7,6 +7,8 @@ import { splitId } from '../domain/ids';
 import { getStore, newId } from '../store/current';
 import { CodeError, ConflictError } from '../store/types';
 import { PageViewer } from './PageViewer';
+import { OriginalOutput } from './OriginalOutput';
+import { originalPdfName, certLabel } from '../export/pdf';
 
 const STATUS: Record<Participant['flag'], string> = { ok: '정상', 'unknown-id': '명렬표에 없음', 'no-hours': '시간 없음', duplicate: '중복' };
 
@@ -161,7 +163,13 @@ export function Review({ certId, year, onDone, onDirty = () => {} }: { certId: s
     <div class={'review' + (hasPages ? '' : ' single')}>
       {hasPages && (
         <PageViewer pageIds={cert.pageIds} page={page} onPage={(p) => setPage(Math.max(0, Math.min(cert.pageIds.length - 1, p)))}
-          highlight={selected !== null ? rows[selected]?.box : undefined} />
+          highlight={selected !== null ? rows[selected]?.box : undefined}
+          tools={<>
+            <span class="viewer-tools-label">원본</span>
+            <span class="spacer" />
+            <OriginalOutput pageIds={cert.pageIds}
+              fileName={originalPdfName(h.startDate, h.content, certLabel(rows.map((r) => r.studentId).filter((id) => known.has(id))))} />
+          </>} />
       )}
       <section class="panel review-form">
         <div class="panel-head">

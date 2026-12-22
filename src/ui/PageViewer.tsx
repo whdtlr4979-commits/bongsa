@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import type { Box } from '../model/types';
 import { getStore } from '../store/current';
 
 type Zoom = 'fit' | 1 | 2;
 
 /** 원본 쪽 이미지. 선택한 행의 글자 위치(box)를 노랗게 강조한다. */
-export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: string[]; page: number; onPage: (p: number) => void; highlight?: Box }) {
+export function PageViewer({ pageIds, page, onPage, highlight, tools }: {
+  pageIds: string[]; page: number; onPage: (p: number) => void; highlight?: Box;
+  /** 쪽 넘기기 줄 위에 둘 버튼(검토 화면의 인쇄·PDF 저장) */
+  tools?: ComponentChildren;
+}) {
   const [img, setImg] = useState<{ id: string; url: string; width: number; height: number } | null>(null);
   // 마지막으로 본 쪽 크기(실루엣을 같은 모양으로 그리려고). 처음엔 A4 세로.
   const size = useRef({ width: 1240, height: 1754 });
@@ -46,6 +51,7 @@ export function PageViewer({ pageIds, page, onPage, highlight }: { pageIds: stri
   const hl = highlight && highlight.page === page && img ? highlight : null;
   return (
     <div class="viewer">
+      {tools && <div class="viewer-tools">{tools}</div>}
       <div class="viewer-bar">
         <button onClick={() => onPage(page - 1)} disabled={page <= 0}>이전 쪽</button>
         <span>{page + 1} / {pageIds.length}쪽</span>

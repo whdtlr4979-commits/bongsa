@@ -3,10 +3,8 @@ import type { Certificate, SchoolYear } from '../model/types';
 import { groupActivities, type ActivityGroup, type ClassGroup } from '../domain/activities';
 import { Stats } from './StudentDetail';
 import { PageViewer } from './PageViewer';
-import { getStore } from '../store/current';
-import { jpegPagesToPdf, originalPdfName } from '../export/pdf';
-import { printImages } from '../export/print';
-import { download } from '../export/excel';
+import { originalPdfName } from '../export/pdf';
+import { OriginalOutput } from './OriginalOutput';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const period = (g: ActivityGroup) => (!g.startDate ? '날짜 없음' : g.endDate && g.endDate !== g.startDate ? `${g.startDate} ~ ${g.endDate}` : g.startDate);
@@ -164,26 +162,7 @@ function OriginalViewer({ cert, title, fileName, onClose, onOpenCert }: {
   cert: Certificate; title: string; fileName: string; onClose: () => void; onOpenCert: (id: string) => void;
 }) {
   const [page, setPage] = useState(0);
-  const [busy, setBusy] = useState<'print' | 'pdf' | null>(null);
-  const [err, setErr] = useState('');
-  useEffect(() => { setPage(0); setErr(''); }, [cert.id]);
-  const run = async (kind: 'print' | 'pdf') => {
-    setBusy(kind); setErr('');
-    try {
-      // 확인서의 모든 쪽을 받아 온다(함께 쓰기에서는 시간이 조금 걸린다)
-      const pages = await Promise.all(cert.pageIds.map((id) => getStore().getPage(id)));
-      if (kind === 'pdf') {
-        const jpegs = await Promise.all(pages.map(async (p) => ({ jpeg: new Uint8Array(await p.blob.arrayBuffer()), width: p.width, height: p.height })));
-        download(jpegPagesToPdf(jpegs), fileName, 'application/pdf');
-      } else {
-        await printImages(pages.map((p) => p.blob), fileName.replace(/\.pdf$/, ''));
-      }
-    } catch {
-      setErr(kind === 'pdf' ? '원문을 PDF로 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.' : '원문을 인쇄하지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
-    } finally {
-      setBusy(null);
-    }
-  };
+  useEffect(() => { setPage(0); }, [cert.id]);
   return (
     <section class="act-viewer" aria-labelledby="act-viewer-title">
       <div class="act-viewer-head">
@@ -192,12 +171,10 @@ function OriginalViewer({ cert, title, fileName, onClose, onOpenCert }: {
         <span class="spacer" />
         <button type="button" class="compact quiet" onClick={onClose}>닫기</button>
         <div class="act-viewer-tools">
-          <button type="button" class="compact" disabled={busy !== null} aria-busy={busy === 'print'} onClick={() => run('print')}>{busy === 'print' ? '준비 중…' : '인쇄'}</button>
-          <button type="button" class="compact" disabled={busy !== null} aria-busy={busy === 'pdf'} onClick={() => run('pdf')}>{busy === 'pdf' ? '만드는 중…' : 'PDF 저장'}</button>
+          <OriginalOutput pageIds={cert.pageIds} fileName={fileName} />
           <button type="button" class="compact" onClick={() => onOpenCert(cert.id)}>검토 화면에서 열기</button>
         </div>
       </div>
-      {err && <p class="error act-viewer-err" role="alert">{err}</p>}
       <PageViewer pageIds={cert.pageIds} page={page} onPage={(p) => setPage(Math.max(0, Math.min(cert.pageIds.length - 1, p)))} />
     </section>
   );

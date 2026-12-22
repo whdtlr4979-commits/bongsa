@@ -288,6 +288,9 @@ label.file input[type=file] { font-size: var(--fs-sm); font-weight: 400; color: 
 .viewer { position: sticky; top: calc(var(--top-h) + var(--s5)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; display: flex; flex-direction: column; height: calc(100vh - var(--top-h) - var(--s7)); }
 .viewer-bar { display: flex; gap: var(--s2); align-items: center; padding: var(--s2); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .viewer-bar .spacer { flex: 1; }
+.viewer-tools { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2) var(--s2) var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
+.viewer-tools .spacer { flex: 1; }
+.viewer-tools-label { font-weight: 600; font-size: var(--fs-sm); }
 .viewer-bar button.on { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-line); }
 .viewer-scroll { overflow: auto; flex: 1; background: #E9ECF0; cursor: grab; touch-action: none; }
 .viewer-scroll:active { cursor: grabbing; }
@@ -354,7 +357,7 @@ button.suggest { margin-left: var(--s2); border-color: var(--danger); color: var
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* 원문 인쇄: 인쇄할 때는 #print-root(원문 쪽)만 한 장에 한 쪽씩 */
-.act-viewer-err { margin: 0; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); }
+.output-err { flex-basis: 100%; margin: 0; font-size: var(--fs-xs); }
 #print-root { display: none; }
 @media print {
   @page { size: A4; margin: 0; }

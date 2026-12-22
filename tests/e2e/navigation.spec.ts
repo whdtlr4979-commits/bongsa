@@ -115,3 +115,44 @@ test('고친 내용이 있는 검토 화면에서 뒤로 가면 묻고, 계속 �
   await tab(page, '학생별 보기').click();
   await expect(page.getByRole('heading', { name: '학생별 보기', level: 1 })).toBeVisible();
 });
+
+test('학생별 보기에서 연 검토 화면은 확인 완료하면 보던 학생으로 돌아간다', async ({ page, browser }) => {
+  await prepare(page, browser);
+  await manualCert(page, { content: '대기 활동', date: '2026-06-01', rows: [['10302', 1]], done: false }); // 검토 중인 다른 확인서
+  await tab(page, '학생별 보기').click();
+  await sidebar(page).getByRole('button', { name: '3반' }).click();
+  await sidebar(page).getByRole('button', { name: new RegExp(c3[0].name) }).click();
+  await page.getByRole('list', { name: '봉사활동 내역' }).getByRole('button', { name: '원본 보기' }).click();
+  await page.getByRole('region', { name: /원문$/ }).getByRole('button', { name: '검토 화면에서 열기' }).click();
+  await expect(page.getByRole('heading', { name: '확인서 검토' })).toBeVisible();
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '확인 완료' }).click();
+
+  await expect(page.getByRole('heading', { name: c3[0].name, level: 1 })).toBeVisible();
+  await expect(tab(page, '학생별 보기')).toHaveAttribute('aria-selected', 'true');
+  await expect(sidebar(page).getByRole('button', { name: '3반' })).toHaveAttribute('aria-pressed', 'true');
+  // 검토 화면 기록을 겹쳐 쌓지 않아, 뒤로 가면 학생을 고르기 전 목록이 나온다
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '학생별 보기', level: 1 })).toBeVisible();
+});
+
+test('활동별 보기에서 연 검토 화면은 검토 중으로 저장하면 그 활동으로 돌아간다', async ({ page, browser }) => {
+  await prepare(page, browser);
+  await tab(page, '활동별 보기').click();
+  await page.getByRole('complementary', { name: '활동 목록' }).getByRole('button', { name: /캠페인/ }).click();
+  await page.getByRole('region', { name: '1학년 3반' }).getByRole('button', { name: '원본 보기' }).click();
+  await page.getByRole('region', { name: /원문$/ }).getByRole('button', { name: '검토 화면에서 열기' }).click();
+  await page.getByRole('button', { name: '검토 중으로 저장' }).click();
+  await expect(page.getByRole('heading', { name: '학교 주변 환경 정화 캠페인', level: 1 })).toBeVisible();
+  await expect(tab(page, '활동별 보기')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('확인서 목록에서 연 검토 화면은 확인 완료하면 전처럼 다음 검토할 확인서로 넘어간다', async ({ page, browser }) => {
+  await prepare(page, browser);
+  await manualCert(page, { content: '대기 활동', date: '2026-06-01', rows: [['10302', 1]], done: false });
+  await page.getByRole('row').filter({ hasText: '학교 주변 환경 정화 캠페인' }).getByRole('button', { name: '열기' }).click();
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '확인 완료' }).click();
+  await expect(page.getByRole('heading', { name: '확인서 검토' })).toBeVisible();
+  await expect(page.getByLabel('활동 내용')).toHaveValue('대기 활동');
+});

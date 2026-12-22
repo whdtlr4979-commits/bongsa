@@ -24,7 +24,11 @@ export const NEW_MANUAL = 'new-manual';
  * 지금 보는 화면. 바꿀 때마다 브라우저 방문 기록에 쌓아 뒤로·앞으로 가기가 된다.
  * 주소(URL)는 그대로 두고 기록의 state에만 담는다(학번이 주소에 드러나지 않게).
  */
-interface Nav { tab: Tab; review: string | null; student: string | null; activity: string | null }
+interface Nav {
+  tab: Tab; review: string | null; student: string | null; activity: string | null;
+  /** 검토 화면을 연 바로 앞 기록이 검토 화면을 열기 전 화면이다(저장 뒤 뒤로 가기로 돌아간다) */
+  ret?: boolean;
+}
 const HOME: Nav = { tab: 'students', review: null, student: null, activity: null };
 const sameNav = (a: Nav, b: Nav) => a.tab === b.tab && a.review === b.review && a.student === b.student && a.activity === b.activity;
 const navOf = (state: unknown): Nav | null => {
@@ -133,7 +137,18 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
     localStorage.setItem(YEAR_KEY, String(y)); setYearNo(y); return true;
   };
   const go = (t: Tab) => { if (navigate({ ...HOME, tab: t })) refresh(); };
-  const openReview = (id: string) => { navigate({ ...navRef.current, review: id }); };
+  const openReview = (id: string) => { const cur = navRef.current; navigate({ ...cur, review: id, ret: !cur.review }); };
+  /** 검토 화면에서 저장한 뒤 갈 곳. 학생별·활동별 보기에서 열었으면 보던 화면으로 돌아가고,
+   *  확인서 목록·올리기에서 열었으면 전처럼 다음 검토할 확인서(없으면 확인서 목록)로 간다. */
+  const reviewDone = (next: string | null) => {
+    refresh();
+    const cur = navRef.current;
+    if (cur.tab === 'students' || cur.tab === 'activities') {
+      if (cur.ret) history.back(); // 검토 화면 기록을 겹쳐 쌓지 않고 앞 화면으로
+      else navigate({ ...cur, review: null }, true);
+    } else if (next) navigate({ ...cur, review: next }, true);
+    else navigate({ ...HOME, tab: 'certs' });
+  };
 
   const withSide = !reviewId && (tab === 'students' || tab === 'activities');
   return (
@@ -171,7 +186,7 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
       <main class={withSide ? 'main flush' : 'main'}>
         {loadError && <p class="error banner" role="alert">{loadError}</p>}
         {reviewId ? (
-          <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) navigate({ ...navRef.current, review: next }); else navigate({ ...HOME, tab: 'certs' }); }} />
+          <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={reviewDone} />
         ) : tab === 'certs' ? (
           <CertList certs={certs} onOpen={openReview} onChange={refresh} onManual={() => openReview(NEW_MANUAL)} />
         ) : tab === 'settings' ? (

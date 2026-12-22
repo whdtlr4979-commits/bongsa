@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
 import { summarize, pendingCount, type StudentSummary } from '../domain/aggregate';
 import { splitId } from '../domain/ids';
@@ -7,16 +7,19 @@ import { StudentDetail, Stats } from './StudentDetail';
 type Sort = 'id' | 'hours-desc' | 'hours-asc';
 export const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-export function Students({ year, certs, focus = null, onOpenCert, onPending, onExport }: {
-  year: SchoolYear; focus?: string | null; certs: Certificate[]; onOpenCert: (id: string) => void; onPending: () => void;
+export function Students({ year, certs, openId, onOpen, onOpenCert, onPending, onExport }: {
+  year: SchoolYear; certs: Certificate[];
+  /** 고른 학생(App이 브라우저 방문 기록과 함께 기억한다) */
+  openId: string | null; onOpen: (id: string | null) => void;
+  onOpenCert: (id: string) => void; onPending: () => void;
   onExport?: (rows: StudentSummary[]) => void;
 }) {
   const [grade, setGrade] = useState('all');
   const [cls, setCls] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('id');
-  const [openId, setOpenId] = useState<string | null>(focus);
-  useEffect(() => { if (focus) setOpenId(focus); }, [focus]);
+  // 오른쪽에 원문을 펼친 확인서
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const all = useMemo(() => summarize(year.roster, certs), [year.roster, certs]);
   const pending = pendingCount(certs);
@@ -35,6 +38,10 @@ export function Students({ year, certs, focus = null, onOpenCert, onPending, onE
 
   const chip = (label: string, on: boolean, pick: () => void) => <button type="button" class="cls" aria-pressed={on} onClick={pick}>{label}</button>;
   const open = openId ? all.find((x) => x.id === openId) : undefined;
+  // 고른 학생이 든 확인 완료 확인서일 때만 원문을 펼친다
+  const shownCert = open && viewing
+    ? certs.find((c) => c.id === viewing && c.status === 'done' && c.participants.some((p) => p.studentId === open.id))
+    : undefined;
 
   return (
     <div class="split">
@@ -60,7 +67,7 @@ export function Students({ year, certs, focus = null, onOpenCert, onPending, onE
         <div class="list">
           {byId.length === 0 && <p class="list-empty">{all.length === 0 ? '명렬표를 올리면 학생이 보입니다.' : '찾는 학생이 없습니다.'}</p>}
           {byId.map((s) => (
-            <button type="button" class="stu" aria-current={openId === s.id} onClick={() => setOpenId(s.id)}>
+            <button type="button" class="stu" aria-current={openId === s.id} onClick={() => onOpen(s.id)}>
               <span class="no">{s.id}</span>
               <span class="nm">{s.name}</span>
               <span class={s.hours === 0 ? 'ct zero' : 'ct'}>{fmt(s.hours)}시간</span>
@@ -68,14 +75,14 @@ export function Students({ year, certs, focus = null, onOpenCert, onPending, onE
           ))}
         </div>
       </aside>
-      <div class="split-main">
+      <div class={shownCert ? 'split-main wide' : 'split-main'}>
         {pending > 0 && (
           <div class="stale" role="status">
             <span>검토 중인 확인서 {pending}건은 아직 합계에 들어가지 않았습니다.</span>
             <button type="button" class="compact" onClick={onPending}>확인서 목록에서 검토</button>
           </div>
         )}
-        {open ? <StudentDetail student={open} certs={certs} onBack={() => setOpenId(null)} onOpenCert={onOpenCert} /> : (
+        {open ? <StudentDetail student={open} certs={certs} onBack={() => onOpen(null)} onOpenCert={onOpenCert} viewing={shownCert} onView={setViewing} /> : (
           <>
             <div class="head">
               <div class="head-txt">
@@ -101,7 +108,7 @@ export function Students({ year, certs, focus = null, onOpenCert, onPending, onE
                       <thead><tr><th>학번</th><th>이름</th><th class="num">건수</th><th class="num">합계 시간</th><th class="bar-col"><span class="sr">막대</span></th><th class="num">교육과정 내</th><th class="num">교육과정 외</th></tr></thead>
                       <tbody>
                         {shown.map((s) => (
-                          <tr class={s.hours === 0 ? 'zero' : ''} tabIndex={0} onClick={() => setOpenId(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(s.id); }}>
+                          <tr class={s.hours === 0 ? 'zero' : ''} tabIndex={0} onClick={() => onOpen(s.id)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(s.id); }}>
                             <td class="num-left">{s.id}</td>
                             <td>{s.name}</td>
                             <td class="num">{s.count}</td>

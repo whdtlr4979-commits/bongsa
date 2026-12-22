@@ -20,18 +20,30 @@ type Tab = 'students' | 'activities' | 'certs' | 'upload' | 'settings';
 const TABS: [Tab, string][] = [['students', '학생별 보기'], ['activities', '활동별 보기'], ['certs', '확인서 목록'], ['upload', '확인서 올리기'], ['settings', '설정']];
 export const NEW_MANUAL = 'new-manual';
 
+/**
+ * 지금 보는 화면. 바꿀 때마다 브라우저 방문 기록에 쌓아 뒤로·앞으로 가기가 된다.
+ * 주소(URL)는 그대로 두고 기록의 state에만 담는다(학번이 주소에 드러나지 않게).
+ */
+interface Nav { tab: Tab; review: string | null; student: string | null; activity: string | null }
+const HOME: Nav = { tab: 'students', review: null, student: null, activity: null };
+const sameNav = (a: Nav, b: Nav) => a.tab === b.tab && a.review === b.review && a.student === b.student && a.activity === b.activity;
+const navOf = (state: unknown): Nav | null => {
+  const n = (state as { vhNav?: Nav } | null)?.vhNav;
+  return n && typeof n.tab === 'string' ? n : null;
+};
+
 export function App({ shared }: { shared?: SharedSession } = {}) {
   // 함께 쓸 때는 고른 학년도를 따로 기억한다(혼자 쓰는 기록과 섞이지 않게).
   const YEAR_KEY = shared ? 'volunteer-hours.shared.year' : 'volunteer-hours.year';
   const [years, setYears] = useState<SchoolYear[] | null>(null);
   const [yearNo, setYearNo] = useState<number | null>(() => Number(localStorage.getItem(YEAR_KEY)) || null);
   const [certs, setCerts] = useState<Certificate[]>([]);
-  const [tab, setTab] = useState<Tab>('students');
-  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [nav, setNav] = useState<Nav>(() => navOf(history.state) ?? HOME);
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  const { tab, review: reviewId } = nav;
   const [addingYear, setAddingYear] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // 활동별 보기에서 학생 이름을 누르면 학생별 보기에서 그 학생을 연다
-  const [studentFocus, setStudentFocus] = useState<string | null>(null);
   // 검토 화면에 저장하지 않은 고친 내용이 있는지
   const dirty = useRef(false);
   useEffect(() => {
@@ -41,11 +53,43 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
   }, []);
   /** 검토 화면을 떠나도 되는지. 저장 안 한 내용이 있으면 묻는다. */
   const mayLeave = () => {
-    if (!reviewId || !dirty.current) return true;
+    if (!navRef.current.review || !dirty.current) return true;
     if (!confirm('저장하지 않은 고친 내용이 있습니다. 버리고 나갈까요?')) return false;
     dirty.current = false;
     return true;
   };
+  /** 화면을 바꾸고 방문 기록에 남긴다. replace면 지금 기록을 바꿔 쓴다. */
+  const navigate = (next: Nav, replace = false) => {
+    const cur = navRef.current;
+    if (sameNav(cur, next)) return true;
+    if (cur.review && next.review !== cur.review && !mayLeave()) return false;
+    if (replace) history.replaceState({ ...history.state, vhNav: next }, '');
+    else history.pushState({ vhNav: next }, '');
+    navRef.current = next;
+    setNav(next);
+    return true;
+  };
+  // 뒤로·앞으로 가기로 고친 내용이 있는 검토 화면을 떠나려 할 때 갈 곳(브라우저 confirm은 이때 막히는 일이 있어 화면 안에서 묻는다)
+  const [leaveTo, setLeaveTo] = useState<Nav | null>(null);
+  const refreshRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    // 처음 연 화면을 기록에 담아 두어야 뒤로 가기로 여기까지 돌아온다
+    history.replaceState({ ...history.state, vhNav: navRef.current }, '');
+    const onPop = (e: PopStateEvent) => {
+      const next = navOf(e.state) ?? HOME;
+      const cur = navRef.current;
+      if (cur.review && next.review !== cur.review && dirty.current) {
+        history.pushState({ vhNav: cur }, ''); // 일단 검토 화면에 머물고 묻는다
+        setLeaveTo(next);
+        return;
+      }
+      navRef.current = next;
+      setNav(next);
+      refreshRef.current();
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
 
   async function refresh() {
     try {
@@ -58,6 +102,7 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
       setLoadError(`기록을 불러오지 못했습니다. ${(e as Error).message}`);
     }
   }
+  refreshRef.current = refresh;
   useEffect(() => { refresh(); }, [yearNo]);
 
   if (years === null) return loadError ? <div class="splash"><p class="error" role="alert">{loadError}</p></div> : <Splash />;
@@ -68,12 +113,12 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
     localStorage.setItem(YEAR_KEY, String(y));
     setAddingYear(false);
     setYearNo(y);
-    setTab(years!.length === 0 ? 'settings' : 'students');
+    navigate({ ...HOME, tab: years!.length === 0 ? 'settings' : 'students' }, true);
     await refresh();
   }
   async function imported(y: number) {
     localStorage.setItem(YEAR_KEY, String(y));
-    setAddingYear(false); setReviewId(null); setTab('students');
+    setAddingYear(false); navigate(HOME, true);
     setYearNo(y);
     const ys = (await getStore().listYears()).sort((a, b) => b.year - a.year);
     setYears(ys);
@@ -83,8 +128,12 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
     return <YearSetup shared={!!shared} existing={years.map((y) => y.year)} onCreate={createYear} onImported={imported} onCancel={year ? () => setAddingYear(false) : undefined} />;
   }
 
-  const selectYear = (y: number) => { if (!mayLeave()) return false; localStorage.setItem(YEAR_KEY, String(y)); setReviewId(null); setYearNo(y); return true; };
-  const go = (t: Tab) => { if (!mayLeave()) return; setReviewId(null); setStudentFocus(null); setTab(t); refresh(); };
+  const selectYear = (y: number) => {
+    if (!navigate({ ...HOME, tab: tab === 'students' || tab === 'activities' ? tab : 'students' }, true)) return false;
+    localStorage.setItem(YEAR_KEY, String(y)); setYearNo(y); return true;
+  };
+  const go = (t: Tab) => { if (navigate({ ...HOME, tab: t })) refresh(); };
+  const openReview = (id: string) => { navigate({ ...navRef.current, review: id }); };
 
   const withSide = !reviewId && (tab === 'students' || tab === 'activities');
   return (
@@ -107,23 +156,44 @@ export function App({ shared }: { shared?: SharedSession } = {}) {
           {!shared && DEFAULT_DEPLOYMENT && location.protocol !== 'file:' && <a class="top-link" href="./">함께 쓰기로 열기</a>}
         </div>
       </header>
+      {leaveTo && (
+        <div class="gate overlay">
+          <div class="gate-box" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-desc">
+            <h2 id="leave-title">저장하지 않은 고친 내용이 있습니다</h2>
+            <p id="leave-desc">이대로 나가면 고친 내용이 사라집니다.</p>
+            <div class="actions">
+              <button type="button" class="primary" autoFocus onClick={() => setLeaveTo(null)}>계속 고치기</button>
+              <button type="button" onClick={() => { const to = leaveTo; dirty.current = false; setLeaveTo(null); if (navigate(to)) refresh(); }}>버리고 나가기</button>
+            </div>
+          </div>
+        </div>
+      )}
       <main class={withSide ? 'main flush' : 'main'}>
         {loadError && <p class="error banner" role="alert">{loadError}</p>}
         {reviewId ? (
-          <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) setReviewId(next); else { setReviewId(null); setTab('certs'); } }} />
-        ) : tab === 'students' ? (
-          <Students year={year} certs={certs} focus={studentFocus} onOpenCert={setReviewId} onPending={() => go('certs')}
-            onExport={(rows) => download(buildWorkbook(rows, certs, year.roster), exportFileName(year.year), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')} />
-        ) : tab === 'activities' ? (
-          <Activities year={year} certs={certs} onOpenCert={setReviewId} onOpenStudent={(id) => { setStudentFocus(id); setTab('students'); }} />
+          <Review certId={reviewId} year={year} onDirty={(d) => { dirty.current = d; }} onDone={(next) => { refresh(); if (next) navigate({ ...navRef.current, review: next }); else navigate({ ...HOME, tab: 'certs' }); }} />
         ) : tab === 'certs' ? (
-          <CertList certs={certs} onOpen={setReviewId} onChange={refresh} onManual={() => setReviewId(NEW_MANUAL)} />
-        ) : tab === 'upload' ? null : (
+          <CertList certs={certs} onOpen={openReview} onChange={refresh} onManual={() => openReview(NEW_MANUAL)} />
+        ) : tab === 'settings' ? (
           <Settings year={year} onChange={refresh} extra={<><BackupPanel year={year} shared={!!shared} onChange={refresh} onImported={imported} /><SharedSettings shared={shared} /></>} />
+        ) : null}
+        {/* 학생별·활동별 보기는 검토 화면에 다녀와도 고른 반·검색어·펼친 원문이 남도록 숨겨만 둔다 */}
+        {tab === 'students' && (
+          <div hidden={!!reviewId}>
+            <Students year={year} certs={certs} openId={nav.student} onOpen={(id) => navigate({ ...navRef.current, student: id })}
+              onOpenCert={openReview} onPending={() => go('certs')}
+              onExport={(rows) => download(buildWorkbook(rows, certs, year.roster), exportFileName(year.year), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')} />
+          </div>
+        )}
+        {tab === 'activities' && (
+          <div hidden={!!reviewId}>
+            <Activities year={year} certs={certs} openKey={nav.activity} onOpenKey={(key) => navigate({ ...navRef.current, activity: key })}
+              onOpenCert={openReview} onOpenStudent={(id) => navigate({ ...HOME, student: id })} />
+          </div>
         )}
         {/* 올리기 화면은 다른 탭에 가도 계속 살아 있어 진행 상황이 남는다 */}
         <div hidden={!!reviewId || tab !== 'upload'}>
-          <Upload year={year} onSaved={refresh} onReview={setReviewId} />
+          <Upload year={year} onSaved={refresh} onReview={openReview} />
         </div>
       </main>
     </div>

@@ -2,23 +2,24 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
 import { groupActivities, type ActivityGroup, type ClassGroup } from '../domain/activities';
 import { Stats } from './StudentDetail';
-import { PageViewer } from './PageViewer';
 import { originalPdfName } from '../export/pdf';
-import { OriginalOutput } from './OriginalOutput';
+import { OriginalViewer } from './OriginalViewer';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 const period = (g: ActivityGroup) => (!g.startDate ? '날짜 없음' : g.endDate && g.endDate !== g.startDate ? `${g.startDate} ~ ${g.endDate}` : g.startDate);
 
 /** 활동별 보기: 왼쪽에서 활동(같은 날·같은 내용의 확인서 묶음)을 고르면 참여 학생을 반별로 보여 준다. */
-export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
-  year: SchoolYear; certs: Certificate[]; onOpenCert: (id: string) => void; onOpenStudent: (id: string) => void;
+export function Activities({ year, certs, openKey, onOpenKey, onOpenCert, onOpenStudent }: {
+  year: SchoolYear; certs: Certificate[];
+  /** 고른 활동(App이 브라우저 방문 기록과 함께 기억한다) */
+  openKey: string | null; onOpenKey: (key: string | null) => void;
+  onOpenCert: (id: string) => void; onOpenStudent: (id: string) => void;
 }) {
   // 명렬표 학생이 한 명도 없는 활동(0명)은 목록에 두지 않는다
   const groups = useMemo(() => groupActivities(certs, year.roster).filter((g) => g.classes.length > 0), [certs, year.roster]);
   const [query, setQuery] = useState('');
   const [grade, setGrade] = useState('all');
   const [cls, setCls] = useState('all');
-  const [openKey, setOpenKey] = useState<string | null>(null);
   // 오른쪽에 원문을 펼친 확인서
   const [viewing, setViewing] = useState<string | null>(null);
   const all = groups.flatMap((g) => g.classes);
@@ -58,7 +59,7 @@ export function Activities({ year, certs, onOpenCert, onOpenStudent }: {
             const mine = g.classes.filter(fits);
             const count = cls === 'all' && grade === 'all' ? g.count : mine.reduce((n, c) => n + c.count, 0);
             return (
-              <button type="button" class="stu" aria-current={g.key === openKey} onClick={() => setOpenKey(g.key)}>
+              <button type="button" class="stu" aria-current={g.key === openKey} onClick={() => onOpenKey(g.key)}>
                 <span class="no">{g.startDate ? g.startDate.slice(5) : '날짜 없음'}</span>
                 <span class="nm">{g.content}</span>
                 {mine.some((c) => c.pending) ? <span class="badge todo">검토 중</span> : <span class="ct">{count}명</span>}
@@ -154,28 +155,5 @@ function ActivityDetail({ g, cards, certs, viewing, onView, onOpenCert, onOpenSt
         fileName={originalPdfName(g.startDate, g.content, label(shown.id))} onClose={() => onView(null)} onOpenCert={onOpenCert} />}
       </div>
     </>
-  );
-}
-
-/** 오른쪽 원문: 쪽을 넘겨 보고, 인쇄하거나 PDF로 저장하고, 고칠 일이 있으면 검토 화면으로 간다. */
-function OriginalViewer({ cert, title, fileName, onClose, onOpenCert }: {
-  cert: Certificate; title: string; fileName: string; onClose: () => void; onOpenCert: (id: string) => void;
-}) {
-  const [page, setPage] = useState(0);
-  useEffect(() => { setPage(0); }, [cert.id]);
-  return (
-    <section class="act-viewer" aria-labelledby="act-viewer-title">
-      <div class="act-viewer-head">
-        <h2 id="act-viewer-title">{title}</h2>
-        {cert.status !== 'done' && <span class="badge todo">검토 중</span>}
-        <span class="spacer" />
-        <button type="button" class="compact quiet" onClick={onClose}>닫기</button>
-        <div class="act-viewer-tools">
-          <OriginalOutput pageIds={cert.pageIds} fileName={fileName} />
-          <button type="button" class="compact" onClick={() => onOpenCert(cert.id)}>검토 화면에서 열기</button>
-        </div>
-      </div>
-      <PageViewer pageIds={cert.pageIds} page={page} onPage={(p) => setPage(Math.max(0, Math.min(cert.pageIds.length - 1, p)))} />
-    </section>
   );
 }

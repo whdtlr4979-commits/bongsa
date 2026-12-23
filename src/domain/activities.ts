@@ -6,7 +6,14 @@ export interface ClassGroup { grade: number; cls: number; rows: ActivityRow[]; c
 export interface ActivityGroup {
   key: string; content: string; startDate: string | null; endDate: string | null; places: string[];
   certIds: string[]; pending: boolean; classes: ClassGroup[]; count: number; hours: number;
+  /** 오늘(이 컴퓨터 날짜) PDF로 올린 확인서가 들어 있다(활동 목록의 NEW) */
+  uploadedToday: boolean;
 }
+
+const sameLocalDay = (iso: string, now: Date) => {
+  const d = new Date(iso);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+};
 
 /** 묶는 기준: 시작일 + 공백을 뺀 활동 내용(중복 의심과 같은 기준). */
 export const activityKey = (c: Certificate) => `${c.header.startDate ?? ''}|${c.header.content.replace(/\s+/g, '')}`;
@@ -25,7 +32,7 @@ function rowsOf(c: Certificate, names: Map<string, string> | null): ActivityRow[
 }
 
 /** 확인서들을 활동별로, 그 안에서 반별로 묶는다. 합계(인원·시간)는 확인 완료 확인서만 센다. */
-export function groupActivities(certs: Certificate[], roster: Roster | null): ActivityGroup[] {
+export function groupActivities(certs: Certificate[], roster: Roster | null, now = new Date()): ActivityGroup[] {
   const names = roster ? new Map(roster.students.map((s) => [s.id, s.name])) : null;
   const byKey = new Map<string, Certificate[]>();
   for (const c of [...certs].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
@@ -63,6 +70,7 @@ export function groupActivities(certs: Certificate[], roster: Roster | null): Ac
       classes: [...classes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, g]) => g),
       count: heads(rows),
       hours: sum(rows),
+      uploadedToday: group.some((c) => !c.manual && sameLocalDay(c.createdAt, now)),
     });
   }
   return out.sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.content.localeCompare(b.content));

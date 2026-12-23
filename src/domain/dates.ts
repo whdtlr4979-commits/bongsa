@@ -35,3 +35,9 @@ export function parseSingleDate(text: string): string | null {
   const m = text.match(/(\d{4})\s*[년.\-/]\s*(\d{1,2})\s*[월.\-/]\s*(\d{1,2})/);
   return m ? valid(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 }
+
+/** ISO 시각이 now와 같은 날(이 컴퓨터 날짜 기준)인지. NEW 표시에 쓴다. */
+export function isSameLocalDay(iso: string, now: Date): boolean {
+  const d = new Date(iso);
+  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}

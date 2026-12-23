@@ -1,5 +1,6 @@
 import type { Certificate, Roster } from '../model/types';
 import { splitId } from './ids';
+import { isSameLocalDay } from './dates';
 
 export interface ActivityRow { studentId: string; name: string; hours: number | null; certId: string; pending: boolean }
 export interface ClassGroup { grade: number; cls: number; rows: ActivityRow[]; count: number; hours: number; certIds: string[]; pending: boolean }
@@ -10,10 +11,6 @@ export interface ActivityGroup {
   addedToday: boolean;
 }
 
-const sameLocalDay = (iso: string, now: Date) => {
-  const d = new Date(iso);
-  return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-};
 
 /** 묶는 기준: 시작일 + 공백을 뺀 활동 내용(중복 의심과 같은 기준). */
 export const activityKey = (c: Certificate) => `${c.header.startDate ?? ''}|${c.header.content.replace(/\s+/g, '')}`;
@@ -70,7 +67,7 @@ export function groupActivities(certs: Certificate[], roster: Roster | null, now
       classes: [...classes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, g]) => g),
       count: heads(rows),
       hours: sum(rows),
-      addedToday: group.some((c) => sameLocalDay(c.createdAt, now)),
+      addedToday: group.some((c) => isSameLocalDay(c.createdAt, now)),
     });
   }
   return out.sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.content.localeCompare(b.content));

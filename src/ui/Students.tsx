@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Certificate, SchoolYear } from '../model/types';
-import { summarize, pendingCount, type StudentSummary } from '../domain/aggregate';
+import { summarize, pendingCount, addedTodayIds, type StudentSummary } from '../domain/aggregate';
 import { splitId } from '../domain/ids';
 import { StudentDetail, Stats } from './StudentDetail';
 
@@ -23,6 +23,8 @@ export function Students({ year, certs, openId, onOpen, onOpenCert, onPending, o
 
   const all = useMemo(() => summarize(year.roster, certs), [year.roster, certs]);
   const pending = pendingCount(certs);
+  // 오늘 추가한 확인서에 든 학생(목록의 NEW)
+  const fresh = useMemo(() => addedTodayIds(certs), [certs]);
   const grades = [...new Set(all.map((s) => splitId(s.id).grade))].sort();
   const classes = [...new Set(all.filter((s) => grade === 'all' || splitId(s.id).grade === Number(grade)).map((s) => splitId(s.id).cls))].sort((a, b) => a - b);
 
@@ -70,6 +72,7 @@ export function Students({ year, certs, openId, onOpen, onOpenCert, onPending, o
             <button type="button" class="stu" aria-current={openId === s.id} onClick={() => onOpen(s.id)}>
               <span class="no">{s.id}</span>
               <span class="nm">{s.name}</span>
+              {fresh.has(s.id) && <><span class="badge new" aria-hidden="true" title="오늘 추가한 확인서에 든 학생입니다">NEW</span><span class="sr">오늘 추가</span></>}
               <span class={s.hours === 0 ? 'ct zero' : 'ct'}>{fmt(s.hours)}시간</span>
             </button>
           ))}

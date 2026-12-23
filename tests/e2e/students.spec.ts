@@ -59,3 +59,20 @@ test('왼쪽 학생 목록: 반으로 고르고 이름을 누르면 그 학생�
   await page.getByRole('button', { name: '학생 목록으로' }).click();
   await expect(page.getByRole('table', { name: '학생별 봉사시간' })).toBeVisible();
 });
+
+test('오늘 추가한 확인서에 든 학생은 학생 목록에 NEW가 붙는다', async ({ page }) => {
+  const roster = [...fakeStudents(1, 3, 3, 0), ...fakeStudents(1, 4, 2, 0)];
+  await setupYear(page, roster);
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10301', 2]], done: true });
+  await manualCert(page, { content: '캠페인', date: '2026-05-01', rows: [['10401', 1]], done: false }); // 검토 중이어도
+  await page.getByRole('tab', { name: '학생별 보기' }).click();
+  const side = page.getByRole('complementary', { name: '학생 목록' });
+  for (const s of [roster[0], roster[3]]) {
+    const row = side.getByRole('button', { name: new RegExp(s.name) });
+    await expect(row.locator('.badge.new')).toHaveText('NEW');
+    await expect(row).toHaveAccessibleName(/오늘 추가/);
+  }
+  for (const s of [roster[1], roster[2], roster[4]]) {
+    await expect(side.getByRole('button', { name: new RegExp(s.name) }).locator('.badge.new')).toHaveCount(0);
+  }
+});

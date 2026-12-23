@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summarize, activitiesOf, crossDuplicates, pendingCount } from '../../src/domain/aggregate';
+import { summarize, activitiesOf, crossDuplicates, pendingCount, addedTodayIds } from '../../src/domain/aggregate';
 import type { Roster } from '../../src/model/types';
 import { cert } from './fixtures';
 
@@ -54,5 +54,16 @@ describe('crossDuplicates', () => {
     expect(d.has(`10101|${a.id}`)).toBe(true);
     expect(d.has(`10101|${b.id}`)).toBe(true);
     expect(d.has(`10101|${c.id}`)).toBe(false);
+  });
+});
+
+describe('addedTodayIds', () => {
+  const now = new Date(2026, 11, 23, 9, 0); // 이 컴퓨터 시각으로 12월 23일 아침
+  const at = (d: Date) => d.toISOString();
+  it('오늘 추가한 확인서(검토 중·직접 입력 포함)에 든 학번만 모은다', () => {
+    const today = { ...cert({ status: 'review', rows: [[' 10101 ', 2], ['', 1]] }), createdAt: at(new Date(2026, 11, 23, 0, 5)) };
+    const manual = { ...cert({ rows: [['10103', 1]] }), manual: true, createdAt: at(new Date(2026, 11, 23, 8, 0)) };
+    const yesterday = { ...cert({ rows: [['10102', 2]] }), createdAt: at(new Date(2026, 11, 22, 23, 59)) };
+    expect([...addedTodayIds([today, manual, yesterday], now)].sort()).toEqual(['10101', '10103']);
   });
 });

@@ -1,4 +1,5 @@
 import type { Certificate, CertHeader, Roster, StudentId } from '../model/types';
+import { isSameLocalDay } from './dates';
 
 export interface StudentSummary { id: StudentId; name: string; count: number; hours: number; hoursIn: number; hoursOut: number }
 export interface Activity { certId: string; header: CertHeader; hours: number }
@@ -61,3 +62,13 @@ export function crossDuplicates(certs: Certificate[]): Set<string> {
 }
 
 export const pendingCount = (certs: Certificate[]) => certs.filter((c) => c.status === 'review').length;
+
+/** 오늘(이 컴퓨터 날짜) 추가한 확인서에 든 학번들. 학생 목록의 NEW에 쓴다(검토 중·직접 입력 포함). */
+export function addedTodayIds(certs: Certificate[], now = new Date()): Set<StudentId> {
+  const out = new Set<StudentId>();
+  for (const c of certs) {
+    if (!isSameLocalDay(c.createdAt, now)) continue;
+    for (const p of c.participants) { const id = p.studentId.trim(); if (id) out.add(id); }
+  }
+  return out;
+}

@@ -62,6 +62,7 @@ export function Activities({ year, certs, openKey, onOpenKey, onOpenCert, onOpen
               <button type="button" class="stu" aria-current={g.key === openKey} onClick={() => onOpenKey(g.key)}>
                 <span class="no">{g.startDate ? g.startDate.slice(5) : '날짜 없음'}</span>
                 <span class="nm">{g.content}</span>
+                {g.uploadedToday && <><span class="badge new" aria-hidden="true" title="오늘 올린 확인서가 있습니다">NEW</span><span class="sr">오늘 올림</span></>}
                 {mine.some((c) => c.pending) ? <span class="badge todo">검토 중</span> : <span class="ct">{count}명</span>}
               </button>
             );

@@ -206,3 +206,16 @@ test('원문 인쇄: 모든 쪽을 인쇄용으로 펼쳐 인쇄 창을 열고, 
   expect(await page.title()).toBe(before);
   expect(blocked).toEqual([]);
 });
+
+test('오늘 올린 확인서가 든 활동은 활동 목록에 NEW가 붙는다(직접 입력은 아님)', async ({ page, browser }) => {
+  const roster = fakeStudents(1, 3, 5, 2);
+  await setupYear(page, roster);
+  await manualCert(page, { content: '환경 정화', date: '2026-04-01', rows: [['10301', 2]], done: true });
+  await uploadPdfs(page, [{ name: 'a.pdf', buffer: await makeSyntheticPdf(browser, 2, roster) }]);
+  await page.getByRole('tab', { name: '활동별 보기' }).click();
+  const side = page.getByRole('complementary', { name: '활동 목록' });
+  const uploaded = side.getByRole('button', { name: /학교 주변 환경 정화 캠페인/ });
+  await expect(uploaded.locator('.badge.new')).toHaveText('NEW');
+  await expect(uploaded).toHaveAccessibleName(/오늘 올림/);
+  await expect(side.getByRole('button', { name: /^04-01 환경 정화/ }).locator('.badge.new')).toHaveCount(0);
+});

@@ -50,7 +50,7 @@ describe('groupActivities', () => {
   });
 });
 
-describe('오늘 올린 확인서(NEW)', () => {
+describe('오늘 추가한 확인서(NEW)', () => {
   const now = new Date(2026, 11, 23, 9, 0); // 이 컴퓨터 시각으로 12월 23일 아침
   const at = (d: Date) => d.toISOString();
   it('오늘(이 컴퓨터 날짜) 올린 확인서가 하나라도 있으면 그 활동은 새것', () => {
@@ -58,11 +58,13 @@ describe('오늘 올린 확인서(NEW)', () => {
     const fresh = { ...cert({ header: day('정화'), rows: [['10301', 2]] }), createdAt: at(new Date(2026, 11, 23, 0, 1)) };
     const other = { ...cert({ header: day('캠페인'), rows: [['10102', 1]] }), createdAt: at(new Date(2026, 11, 22, 12, 0)) };
     const gs = groupActivities([old, fresh, other], roster, now);
-    expect(gs.find((g) => g.content === '정화')!.uploadedToday).toBe(true);
-    expect(gs.find((g) => g.content === '캠페인')!.uploadedToday).toBe(false);
+    expect(gs.find((g) => g.content === '정화')!.addedToday).toBe(true);
+    expect(gs.find((g) => g.content === '캠페인')!.addedToday).toBe(false);
   });
-  it('직접 입력한 확인서는 오늘 만들어도 올린 것이 아니다', () => {
+  it('직접 입력한 확인서도 오늘 만들었으면 새것', () => {
     const manual = { ...cert({ header: day('정화'), rows: [['10101', 2]] }), manual: true, createdAt: at(new Date(2026, 11, 23, 8, 0)) };
-    expect(groupActivities([manual], roster, now)[0].uploadedToday).toBe(false);
+    expect(groupActivities([manual], roster, now)[0].addedToday).toBe(true);
+    const oldManual = { ...cert({ header: day('캠페인'), rows: [['10101', 2]] }), manual: true, createdAt: at(new Date(2026, 11, 21, 8, 0)) };
+    expect(groupActivities([oldManual], roster, now)[0].addedToday).toBe(false);
   });
 });

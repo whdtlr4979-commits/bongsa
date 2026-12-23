@@ -6,8 +6,8 @@ export interface ClassGroup { grade: number; cls: number; rows: ActivityRow[]; c
 export interface ActivityGroup {
   key: string; content: string; startDate: string | null; endDate: string | null; places: string[];
   certIds: string[]; pending: boolean; classes: ClassGroup[]; count: number; hours: number;
-  /** 오늘(이 컴퓨터 날짜) PDF로 올린 확인서가 들어 있다(활동 목록의 NEW) */
-  uploadedToday: boolean;
+  /** 오늘(이 컴퓨터 날짜) 올리거나 직접 입력한 확인서가 들어 있다(활동 목록의 NEW) */
+  addedToday: boolean;
 }
 
 const sameLocalDay = (iso: string, now: Date) => {
@@ -70,7 +70,7 @@ export function groupActivities(certs: Certificate[], roster: Roster | null, now
       classes: [...classes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, g]) => g),
       count: heads(rows),
       hours: sum(rows),
-      uploadedToday: group.some((c) => !c.manual && sameLocalDay(c.createdAt, now)),
+      addedToday: group.some((c) => sameLocalDay(c.createdAt, now)),
     });
   }
   return out.sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.content.localeCompare(b.content));

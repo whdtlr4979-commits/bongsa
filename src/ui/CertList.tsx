@@ -2,6 +2,7 @@ import type { Certificate } from '../model/types';
 import { useState } from 'preact/hooks';
 import { getStore } from '../store/current';
 import { CodeError, ConflictError } from '../store/types';
+import { sortCerts, type CertSort } from '../domain/certSort';
 
 export const periodText = (c: Certificate) => {
   const { startDate: s, endDate: e } = c.header;
@@ -11,7 +12,8 @@ export const periodText = (c: Certificate) => {
 
 export function CertList({ certs, onOpen, onChange, onManual }: { certs: Certificate[]; onOpen: (id: string) => void; onChange: () => void; onManual: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const sorted = [...certs].sort((a, b) => (a.header.startDate ?? '').localeCompare(b.header.startDate ?? '') || a.createdAt.localeCompare(b.createdAt));
+  const [sort, setSort] = useState<CertSort>('date');
+  const sorted = sortCerts(certs, sort);
   async function remove(c: Certificate) {
     if (!confirm(`"${c.header.content || c.fileName}" 확인서를 지울까요? 이 확인서의 봉사시간이 학생 합계에서 빠집니다.`)) return;
     setError(null);
@@ -27,19 +29,26 @@ export function CertList({ certs, onOpen, onChange, onManual }: { certs: Certifi
     <section class="panel">
       <div class="panel-head">
         <h2>확인서 목록</h2>
-        <button onClick={onManual}>직접 입력</button>
+        <div class="actions">
+          <label class="inline">정렬<select class="compact" aria-label="정렬" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as CertSort)}>
+            <option value="date">날짜순</option>
+            <option value="file">파일 이름순</option>
+          </select></label>
+          <button onClick={onManual}>직접 입력</button>
+        </div>
       </div>
       {error && <p class="error" role="alert">{error}</p>}
       {sorted.length === 0
         ? <p class="empty">아직 올린 확인서가 없습니다. 확인서 올리기 탭에서 PDF를 올려 주세요.</p>
         : (
-          <table class="list">
-            <thead><tr><th>기간</th><th>활동 내용</th><th class="num">인원</th><th>상태</th><th></th></tr></thead>
+          <table class="list certs" aria-label="확인서 목록">
+            <thead><tr><th>기간</th><th>파일</th><th>활동 내용</th><th class="num">인원</th><th>상태</th><th><span class="sr">할 일</span></th></tr></thead>
             <tbody>
               {sorted.map((c) => (
                 <tr>
                   <td class="nowrap">{periodText(c)}</td>
-                  <td>{c.header.content || <span class="muted">{c.fileName}</span>}</td>
+                  <td class="file">{c.manual ? <span class="muted">직접 입력</span> : c.fileName}</td>
+                  <td>{c.header.content || <span class="muted">내용 없음</span>}</td>
                   <td class="num">{c.participants.length}</td>
                   <td>{c.status === 'done' ? <span class="badge done">확인 완료</span> : <span class="badge todo">검토 중</span>}</td>
                   <td class="nowrap"><button onClick={() => onOpen(c.id)}>열기</button> <button class="quiet" onClick={() => remove(c)}>삭제</button></td>

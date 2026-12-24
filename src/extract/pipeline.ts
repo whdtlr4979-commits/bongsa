@@ -3,7 +3,7 @@ import { isValidIdShape } from '../domain/ids';
 import type { Ocr, OcrResult, OcrWord } from '../ocr/engine';
 import { renderPdf, toViewJpeg } from '../pdf/render';
 import { parseHeader } from './header';
-import { extractParticipants, flagRows, keepRosterClasses } from './participants';
+import { extractParticipants, flagRows, keepRosterClasses, scaleBox } from './participants';
 
 export type Progress = { page: number; pages: number; stage: 'render' | 'ocr' };
 export type Draft = Omit<Certificate, 'id' | 'pageIds' | 'createdAt' | 'updatedAt'>;
@@ -131,8 +131,7 @@ export async function processPdf(
       const toView = (i: number) => pageImages[i].width / canvases[i].width;
       ps = ps.map((p) => {
         if (!p.box) return p;
-        const k = toView(p.box.page);
-        return { ...p, box: { page: p.box.page, x0: p.box.x0 * k, y0: p.box.y0 * k, x1: p.box.x1 * k, y1: p.box.y1 * k } };
+        return { ...p, box: scaleBox(p.box, toView(p.box.page)) };
       });
       tried.push(ps);
       const sc = score(ps);

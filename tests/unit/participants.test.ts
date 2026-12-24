@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractParticipants, flagRows, keepRosterClasses } from '../../src/extract/participants';
+import { extractParticipants, flagRows, keepRosterClasses, scaleBox } from '../../src/extract/participants';
 import type { OcrWord } from '../../src/ocr/engine';
 
 /** 높이 20, 너비 = 글자수×12 인 단어 상자 */
@@ -116,5 +116,11 @@ describe('keepRosterClasses', () => {
   });
   it('명렬표가 비어 있으면 그대로', () => {
     expect(keepRosterClasses([p('10405')], new Set())).toEqual({ rows: [p('10405')], excluded: 0 });
+  });
+});
+
+describe('scaleBox', () => {
+  it('원본 그림 크기에 맞춰 늘리고 정수 픽셀로 반올림한다(저장할 글자 수를 줄인다)', () => {
+    expect(scaleBox({ page: 2, x0: 412.1, y0: 1033.7, x1: 603.9, y1: 1061.3 }, 0.85)).toEqual({ page: 2, x0: 350, y0: 879, x1: 513, y1: 902 });
   });
 });

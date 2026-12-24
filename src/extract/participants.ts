@@ -176,3 +176,8 @@ export function flagRows(rows: Participant[], known: Set<StudentId>): Participan
     return { ...r, studentId: id, flag: dup ? 'duplicate' : r.hours === null ? 'no-hours' : 'ok', suggestions: [] };
   });
 }
+
+/** 글자 위치(box)를 원본 그림 크기(k배)로 바꾼다. 소수점 아래는 쓸모가 없고 저장만 길어지므로 정수 픽셀로. */
+export function scaleBox(b: Box, k: number): Box {
+  return { page: b.page, x0: Math.round(b.x0 * k), y0: Math.round(b.y0 * k), x1: Math.round(b.x1 * k), y1: Math.round(b.y1 * k) };
+}

@@ -108,6 +108,45 @@ describe('기록', () => {
     expect(ok('getPage', 'b').base64).toBe('Ag==');
     expect(c26.id).not.toBe(c25.id);
   });
+  // 학년 전체처럼 학생이 많은 확인서: JSON이 칸 하나(5만 자)를 넘는다
+  const big = (n: number, base = cert({ rows: [] })) => ({
+    ...base, pageIds: ['p1', 'p2'],
+    participants: Array.from({ length: n }, (_, i) => ({
+      studentId: `2${String(1 + Math.floor(i / 30)).padStart(2, '0')}${String(1 + (i % 30)).padStart(2, '0')}`, hours: 2, flag: 'ok', suggestions: [],
+      box: { page: i % 2, x0: 350.285 + i, y0: 878.6449999999999 + i, x1: 513.3149999999999, y1: 902.1049999999999 },
+    })),
+  });
+  it('칸 하나를 넘는 긴 확인서도 여러 칸에 나눠 저장하고 그대로 읽는다', () => {
+    const c = big(600);
+    expect(JSON.stringify(c).length).toBeGreaterThan(90000);
+    const saved = ok('saveCert', c);
+    expect(saved.participants).toHaveLength(600);
+    const got = ok('getCert', c.id);
+    expect(got).toEqual(saved);
+    expect(ok('listCerts', 2026)).toEqual([saved]);
+    // 고쳐 저장해도 된다
+    const again = ok('saveCert', { ...got, status: 'done' });
+    expect(ok('getCert', c.id)).toEqual(again);
+  });
+  it('긴 확인서를 짧게 고치면 남던 칸을 비운다', () => {
+    const saved = ok('saveCert', big(600));
+    const short = ok('saveCert', { ...saved, participants: saved.participants.slice(0, 3) });
+    expect(ok('getCert', saved.id)).toEqual(short);
+    expect(ok('getCert', saved.id).participants).toHaveLength(3);
+  });
+  it('짧던 확인서를 시트 열 수(26열)보다 길게 고쳐도 저장한다', () => {
+    const saved = ok('saveCert', cert({ rows: [] }));
+    const huge = ok('saveCert', big(7000, saved));
+    expect(JSON.stringify(huge).length).toBeGreaterThan(45000 * 22);
+    expect(ok('getCert', saved.id)).toEqual(huge);
+  });
+  it('긴 확인서가 있어도 다른 학년도 비우기가 된다', () => {
+    const long25 = ok('saveCert', { ...big(600), year: 2025 });
+    ok('saveCert', cert({ rows: [] }));
+    ok('clearYear', 2026);
+    expect(ok('listCerts', 2025)).toEqual([long25]);
+    expect(ok('listCerts', 2026)).toEqual([]);
+  });
   it('수식이나 숫자처럼 보이는 글자도 글자 그대로 저장한다', () => {
     const c = ok('saveCert', { ...cert({ rows: [] }), fileName: '=SUM(A1)' });
     expect(ok('getCert', c.id).fileName).toBe('=SUM(A1)');
@@ -139,6 +178,25 @@ describe('doPost', () => {
     expect(gas.fakes.spreadsheets.size).toBe(1);
     expect(gas.fakes.folders.size).toBe(1);
   });
+});
+
+describe('긴 확인서를 자른 조각이 작은따옴표로 시작해도', () => {
+  for (const keepQuote of [false, true]) {
+    it(`글자를 잃지 않는다(시트가 작은따옴표를 ${keepQuote ? '남김' : '뗌'})`, () => {
+      const g = loadAppsScript();
+      g.fakes.keepQuote = keepQuote;
+      g.설치();
+      g.handle({ action: 'setCode', args: { new: 'abc123' } });
+      const c = (action: string, args?: unknown) => JSON.parse(JSON.stringify(g.handle({ code: 'abc123', action, args })));
+      const base = cert({ rows: [] });
+      // JSON의 45000번째 글자(첫 조각이 끝나는 곳)부터 작은따옴표가 오도록 파일 이름을 맞춘다
+      const at = JSON.stringify({ ...base, fileName: 'X' }).indexOf('"X"') + 1;
+      const fileName = 'a'.repeat(45000 - at) + "''''" + 'b'.repeat(20);
+      const saved = c('saveCert', { ...base, fileName });
+      expect(saved.ok).toBe(true);
+      expect(c('getCert', base.id).data.fileName).toBe(fileName);
+    });
+  }
 });
 
 describe('시트가 작은따옴표를 값에 남기더라도', () => {

@@ -5,9 +5,12 @@ type Cell = string | number;
 const signed = (buf: Uint8Array) => Array.from(buf, (b) => (b > 127 ? b - 256 : b));
 const unsigned = (bytes: number[]) => Uint8Array.from(bytes, (b) => b & 255);
 
+/** 구글 시트 칸 하나에 넣을 수 있는 글자 수 */
+export const CELL_MAX = 50000;
 function toCell(v: unknown, keepQuote = false): Cell {
   if (typeof v === 'number') return v;
   const s = v == null ? '' : String(v);
+  if (s.length > CELL_MAX) throw new Error(`입력한 텍스트가 한 셀에 넣을 수 있는 최대 글자 수(${CELL_MAX}자)를 초과합니다.`);
   if (s.startsWith("'")) return keepQuote ? s : s.slice(1);
   if (s.startsWith('=')) return '#ERROR!';
   if (s.trim() !== '' && !Number.isNaN(Number(s))) return Number(s);
@@ -18,15 +21,19 @@ type Opts = { keepQuote: boolean };
 class FakeSheet {
   rows: Cell[][] = [];
   maxRows = 1000;
+  maxCols = 26; // 새 시트는 A~Z 열
   constructor(public name: string, private opts: Opts) {}
   getName() { return this.name; }
   setName(n: string) { this.name = n; return this; }
   getLastRow() { return this.rows.length; }
   getMaxRows() { return this.maxRows; }
   insertRowsAfter(_after: number, n: number) { this.maxRows += n; return this; }
+  getMaxColumns() { return this.maxCols; }
+  insertColumnsAfter(_after: number, n: number) { this.maxCols += n; return this; }
   appendRow(values: unknown[]) {
     this.rows.push(values.map((v) => toCell(v, this.opts.keepQuote)));
     this.maxRows = Math.max(this.maxRows, this.rows.length);
+    this.maxCols = Math.max(this.maxCols, values.length); // appendRow는 열을 알아서 늘린다
     return this;
   }
   deleteRow(r: number) { this.deleteRows(r, 1); return this; }
@@ -41,7 +48,7 @@ class FakeSheet {
     return { getValues: () => rows.map((r) => [...r]) };
   }
   getRange(r: number, c: number, nr = 1, nc = 1) {
-    if (r < 1 || c !== 1 || r + nr - 1 > this.maxRows) throw new Error('범위가 시트 크기를 넘습니다');
+    if (r < 1 || c !== 1 || r + nr - 1 > this.maxRows || c + nc - 1 > this.maxCols) throw new Error('범위가 시트 크기를 넘습니다');
     return {
       setValues: (values: unknown[][]) => {
         if (values.length !== nr || values.some((v) => v.length !== nc)) throw new Error('값 크기가 범위와 다릅니다');

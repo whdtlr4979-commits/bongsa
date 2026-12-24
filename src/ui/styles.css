@@ -83,6 +83,8 @@ label.check, label.radio { flex-direction: row; align-items: center; gap: var(--
 .ok { color: var(--primary); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .actions { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+/* 확인서 목록의 파일 이름: 길면 줄을 바꾼다 */
+table.certs td.file { min-width: 160px; max-width: 320px; overflow-wrap: anywhere; color: var(--text-2); }
 
 /* 표지 */
 .brand { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; }

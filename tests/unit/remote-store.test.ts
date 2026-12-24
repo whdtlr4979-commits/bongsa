@@ -27,6 +27,16 @@ describe('remote store', () => {
     expect(new Headers(last.init.headers).get('Content-Type')).toBe('text/plain;charset=utf-8');
     expect(JSON.parse(String(last.init.body))).toEqual({ code: 'abc123', action: 'check' });
   });
+  it('학년 전체처럼 학생이 아주 많은 확인서도 함께 쓰기로 저장하고 다시 읽는다', async () => {
+    const s = client('abc123');
+    const rows: [string, number][] = Array.from({ length: 500 }, (_, i) => [`2${String(1 + Math.floor(i / 30)).padStart(2, '0')}${String(1 + (i % 30)).padStart(2, '0')}`, 2]);
+    const base = cert({ rows });
+    const c = await s.saveCert({ ...base, participants: base.participants.map((p, i) => ({ ...p, box: { page: 0, x0: 350.285 + i, y0: 878.6449999999999, x1: 513.3149999999999, y1: 902.1049999999999 } })) });
+    expect(JSON.stringify(c).length).toBeGreaterThan(50000);
+    const [back] = await s.listCerts(2026);
+    expect(back).toEqual(c);
+    expect(back.participants).toHaveLength(500);
+  });
   it('학년도·확인서를 저장하고 목록으로 돌려받고, 쪽 이미지는 바이트 그대로 오간다', async () => {
     const s = client('abc123');
     expect(s.kind).toBe('shared');

@@ -21,13 +21,14 @@ var TAB_CERTS = '확인서';
 var HEADERS = {
   학년도: ['학년도', '명렬표파일', '명렬표시각', '마지막변경', '마지막백업'],
   명렬표: ['학년도', '학번', '이름'],
-  확인서: ['id', '학년도', '판', '고친시각', '상태', '내용JSON'],
+  확인서: ['id', '학년도', '판', '고친시각', '상태', '내용JSON'], // 내용JSON이 길면 오른쪽 칸들에 이어 쓴다
 };
 var FAIL_WINDOW_MS = 10 * 60 * 1000;
 var FAIL_LIMIT = 30;
 var WRONG_DELAY_MS = 2000;
 var MIN_CODE = 5;
-var CELL_LIMIT = 49000;
+var CELL_LIMIT = 45000; // 시트 칸 하나는 5만 자까지. 긴 확인서 JSON은 이만큼씩 잘라 여러 칸에 쓴다
+var MAX_PARTS = 40;     // 확인서 하나에 쓸 수 있는 칸 수(약 180만 자)
 
 function 설치() {
   var props = PropertiesService.getScriptProperties();
@@ -237,8 +238,34 @@ function touchYear(year) {
   }
 }
 
+/**
+ * JSON을 칸 크기로 자른다. 한 글자를 이루는 두 조각(서로게이트 쌍)은 가르지 않고,
+ * 다음 조각이 작은따옴표로 시작하지 않게 자른다(읽을 때 글자 칸 표시로 여겨 떼어 내므로).
+ */
+function splitJson(json) {
+  var parts = [];
+  for (var at = 0; at < json.length;) {
+    var end = Math.min(at + CELL_LIMIT, json.length);
+    if (end < json.length) {
+      var min = Math.max(at + 1, end - 1000);
+      while (end > min && (json.charAt(end) === "'" || isHighSurrogate(json.charCodeAt(end - 1)))) end--;
+    }
+    parts.push(json.slice(at, end));
+    at = end;
+  }
+  return parts;
+}
+function isHighSurrogate(code) { return code >= 0xD800 && code <= 0xDBFF; }
+
+/** 확인서 행의 내용JSON(6번째 칸부터 이어진 칸들)을 하나로 */
+function certJson(r) {
+  var out = '';
+  for (var i = 5; i < r.length; i++) out += str(r[i]);
+  return out;
+}
+
 function rowToCert(r) {
-  var c = JSON.parse(str(r[5]));
+  var c = JSON.parse(certJson(r));
   c.version = Number(r[2]);
   return c;
 }
@@ -262,12 +289,16 @@ function saveCert(c) {
   if (Number(c.version || 0) !== stored) throw conflict();
   var saved = JSON.parse(JSON.stringify(c));
   saved.version = stored + 1;
-  var json = JSON.stringify(saved);
-  if (json.length > CELL_LIMIT) throw { reply: fail('bad', '확인서 내용이 너무 깁니다.') };
-  var row = [text(c.id), c.year, saved.version, text(new Date(Date.now()).toISOString()), text(c.status), text(json)];
+  var parts = splitJson(JSON.stringify(saved));
+  if (parts.length > MAX_PARTS) throw { reply: fail('bad', '확인서 내용이 너무 깁니다.') };
+  var row = [text(c.id), c.year, saved.version, text(new Date(Date.now()).toISOString()), text(c.status)].concat(parts.map(text));
   var certs = sheet(TAB_CERTS);
-  if (found) certs.getRange(found.index + 2, 1, 1, 6).setValues([row]);
-  else certs.appendRow(row);
+  if (found) {
+    // 전보다 짧아졌으면 남던 오른쪽 칸을 비운다
+    while (row.length < found.row.length) row.push('');
+    if (certs.getMaxColumns() < row.length) certs.insertColumnsAfter(certs.getMaxColumns(), row.length - certs.getMaxColumns());
+    certs.getRange(found.index + 2, 1, 1, row.length).setValues([row]);
+  } else certs.appendRow(row);
   touchYear(c.year);
   return saved;
 }
@@ -315,6 +346,9 @@ function clearYear(year) {
   var gone = rows.filter(function (r) { return Number(r[1]) === year; });
   gone.forEach(function (r) { trashPages(rowToCert(r).pageIds); });
   var keep = rows.filter(function (r) { return Number(r[1]) !== year; })
-    .map(function (r) { return [text(r[0]), Number(r[1]), Number(r[2]), text(r[3]), text(r[4]), text(r[5])]; });
-  rewrite(certs, keep, 6);
+    .map(function (r) { return [text(r[0]), Number(r[1]), Number(r[2]), text(r[3]), text(r[4])].concat(r.slice(5).map(text)); });
+  // 긴 확인서는 칸 수가 달라서, 가장 긴 행에 맞춰 빈칸을 채운다
+  var width = keep.reduce(function (w, r) { return Math.max(w, r.length); }, 6);
+  keep.forEach(function (r) { while (r.length < width) r.push(''); });
+  rewrite(certs, keep, width);
 }
